@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guild Portal — Discord Sign In</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        header: ['"Fredoka"', 'sans-serif'],
+                        sans: ['"Inter"', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body.theme-dark {
+            --bg-body-from: rgba(15, 20, 28, 0.88);
+            --bg-body-to: rgba(13, 17, 23, 0.97);
+            --bg-body-color: #0d1117;
+            --text-main: #e2e8f0;
+            --glass-bg: rgba(24, 32, 44, 0.88);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --card-bg: rgba(15, 23, 42, 0.82);
+            --card-border: #1e293b;
+            --accent-primary: #c084fc;
+            --accent-secondary: #e879f9;
+            --subtext: #94a3b8;
+            --inner-bg: rgba(2, 6, 23, 0.86);
+            --inner-border: rgba(30, 41, 59, 0.9);
+            --header-title-color: #c084fc;
+        }
+        body.theme-maple-light {
+            --bg-body-from: #a2d2ff;
+            --bg-body-to: #bde0fe;
+            --bg-body-color: #bde0fe;
+            --text-main: #4a2810;
+            --glass-bg: rgba(255, 251, 240, 0.96);
+            --glass-border: #8b5a2b;
+            --card-bg: rgba(255, 248, 231, 0.96);
+            --card-border: #8b5a2b;
+            --accent-primary: #db2777;
+            --accent-secondary: #f472b6;
+            --subtext: #734222;
+            --inner-bg: #fff2d6;
+            --inner-border: #d9b98c;
+            --header-title-color: #db2777;
+        }
+        body.theme-maple {
+            --bg-body-from: rgba(40, 25, 15, 0.88);
+            --bg-body-to: rgba(25, 15, 8, 0.97);
+            --bg-body-color: #1a0f08;
+            --text-main: #fef3c7;
+            --glass-bg: rgba(54, 34, 20, 0.88);
+            --glass-border: rgba(251, 191, 36, 0.25);
+            --card-bg: rgba(43, 24, 12, 0.82);
+            --card-border: #573216;
+            --accent-primary: #f59e0b;
+            --accent-secondary: #ea580c;
+            --subtext: #fbbf24;
+            --inner-bg: rgba(26, 15, 8, 0.84);
+            --inner-border: #573216;
+            --header-title-color: #facc15;
+        }
+        body.theme-cyber {
+            --bg-body-from: rgba(10, 5, 25, 0.9);
+            --bg-body-to: rgba(5, 2, 15, 0.98);
+            --bg-body-color: #05020f;
+            --text-main: #f0abfc;
+            --glass-bg: rgba(30, 10, 50, 0.88);
+            --glass-border: rgba(217, 70, 239, 0.35);
+            --card-bg: rgba(20, 8, 35, 0.84);
+            --card-border: #4a1d70;
+            --accent-primary: #d946ef;
+            --accent-secondary: #38bdf8;
+            --subtext: #c084fc;
+            --inner-bg: rgba(15, 6, 28, 0.85);
+            --inner-border: #4a1d70;
+            --header-title-color: #fef08a;
+        }
+        body.theme-crimson {
+            --bg-body-from: rgba(25, 8, 8, 0.9);
+            --bg-body-to: rgba(10, 3, 3, 0.98);
+            --bg-body-color: #0a0303;
+            --text-main: #fecdd3;
+            --glass-bg: rgba(45, 12, 12, 0.88);
+            --glass-border: rgba(244, 63, 94, 0.35);
+            --card-bg: rgba(30, 8, 8, 0.84);
+            --card-border: #5c1824;
+            --accent-primary: #f43f5e;
+            --accent-secondary: #fb923c;
+            --subtext: #fb7185;
+            --inner-bg: rgba(20, 5, 6, 0.85);
+            --inner-border: #5c1824;
+            --header-title-color: #fbbf24;
+        }
+        body.theme-moss {
+            --bg-body-from: rgba(10, 22, 15, 0.9);
+            --bg-body-to: rgba(5, 12, 8, 0.98);
+            --bg-body-color: #050c08;
+            --text-main: #d1fae5;
+            --glass-bg: rgba(12, 35, 22, 0.88);
+            --glass-border: rgba(52, 211, 153, 0.35);
+            --card-bg: rgba(8, 25, 15, 0.84);
+            --card-border: #14532d;
+            --accent-primary: #34d399;
+            --accent-secondary: #a3e635;
+            --subtext: #6ee7b7;
+            --inner-bg: rgba(6, 20, 12, 0.85);
+            --inner-border: #14532d;
+            --header-title-color: #facc15;
+        }
+
+        body {
+            background-color: var(--bg-body-color);
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.16) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(255, 255, 255, 0.12) 0%, transparent 40%),
+                linear-gradient(to bottom, var(--bg-body-from), var(--bg-body-to));
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .ms-glass { background: var(--glass-bg); backdrop-filter: blur(12px); border: 2px solid var(--glass-border); box-shadow: 0 10px 24px rgba(0,0,0,0.16); }
+        .ms-card { background: var(--card-bg); border: 2px solid var(--card-border); box-shadow: 0 10px 24px rgba(0,0,0,0.18); }
+        .ms-inner-box { background: var(--inner-bg); border: 1px solid var(--inner-border); }
+        .theme-subtext { color: var(--subtext); }
+        .header-main-title { color: var(--header-title-color); }
+        .theme-accent-text { color: var(--accent-primary); }
+        .theme-accent-gradient { background-image: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); }
+        .ms-input { background-color: var(--inner-bg); border-color: var(--inner-border); color: var(--text-main); }
+
+        body.theme-maple-light .ms-card,
+        body.theme-maple-light .ms-glass,
+        body.theme-maple-light .ms-inner-box { color: #4a2810 !important; -webkit-text-fill-color: #4a2810 !important; }
+        body.theme-maple-light .ms-inner-box { background: #fff2d6 !important; border-color: #d9b98c !important; }
+        body.theme-maple-light .ms-input { background-color: #fffdf7 !important; border-color: #b0895a !important; color: #3b1e0a !important; -webkit-text-fill-color: #3b1e0a !important; }
+        body.theme-maple-light .ms-btn-accent,
+        body.theme-maple-light .theme-accent-gradient { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+    </style>
+</head>
+<body id="app-body" class="theme-maple-light min-h-screen flex flex-col antialiased">
+    <header class="ms-glass border-b px-4 py-3">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl theme-accent-gradient flex items-center justify-center text-white shadow-md">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2L9.5 8.5L3 7L6.5 12.5L2 16L9 17.5L11 22H13L15 17.5L22 16L17.5 12.5L21 7L14.5 8.5L12 2Z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="header-main-title font-header text-xl font-bold tracking-wide">Guild Command Portal</h1>
+                    <p class="text-xs theme-subtext">Discord Role Verification &amp; Officer Access</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 ms-inner-box rounded-xl px-2.5 py-1.5">
+                <select id="theme-selector" aria-label="Color Theme" class="ms-input rounded-lg px-2 py-0.5 text-xs font-bold cursor-pointer">
+                    <option value="maple-light">Default Maple Light</option>
+                    <option value="dark">Default Dark</option>
+                    <option value="maple">Maple Classic</option>
+                    <option value="moss">Maple Forest</option>
+                    <option value="cyber">Maple Cyber</option>
+                    <option value="crimson">Maple Crimson</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center p-4">
+        <div class="ms-card rounded-2xl max-w-md w-full p-6 sm:p-7 space-y-5 text-center">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl theme-accent-gradient text-white mx-auto shadow-lg">
+                <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
+                </svg>
+            </div>
+
+            <div class="space-y-1.5">
+                <h2 class="font-header text-2xl font-bold">Welcome to the Guild</h2>
+                <p class="text-xs sm:text-sm theme-subtext">Sign in with Discord to verify your server membership and unlock role-gated tools.</p>
+            </div>
+
+            <div class="ms-inner-box rounded-xl p-3.5 text-left space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold">Members</span>
+                    <span class="font-mono theme-accent-text">Roster &amp; Perks</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="font-bold">Admin Role</span>
+                    <span class="font-mono text-emerald-500">Command Panel &amp; Controls</span>
+                </div>
+            </div>
+
+            <% if (!user) { %>
+                <a href="/auth/discord" class="ms-btn-accent theme-accent-gradient w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-extrabold text-white shadow-lg hover:opacity-95 transition">
+                    <span>Login with Discord</span>
+                </a>
+            <% } else { %>
+                <div class="ms-inner-box rounded-xl p-3 text-xs font-mono">
+                    Signed in as <strong class="theme-accent-text"><%= user.username %></strong>
+                </div>
+                <div class="flex items-center justify-center gap-3">
+                    <a href="/dashboard" class="ms-btn-accent theme-accent-gradient flex-1 px-4 py-2.5 rounded-xl text-xs font-extrabold text-white text-center hover:opacity-95 transition">
+                        Open Dashboard
+                    </a>
+                    <a href="/logout" class="ms-inner-box px-4 py-2.5 rounded-xl text-xs font-bold hover:opacity-90 transition">
+                        Logout
+                    </a>
+                </div>
+            <% } %>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            const KEY = 'hub_theme';
+            const THEMES = ['maple-light', 'dark', 'maple', 'moss', 'cyber', 'crimson'];
+            const body = document.getElementById('app-body');
+            const sel = document.getElementById('theme-selector');
+
+            function applyTheme(t) {
+                const name = THEMES.includes(t) ? t : 'maple-light';
+                body.className = `theme-${name} min-h-screen flex flex-col antialiased`;
+                document.documentElement.classList.toggle('dark', name !== 'maple-light');
+                if (sel) sel.value = name;
+                try { localStorage.setItem(KEY, name); } catch (_) {}
+            }
+
+            let saved = 'maple-light';
+            try { saved = localStorage.getItem(KEY) || 'maple-light'; } catch (_) {}
+            applyTheme(saved);
+            if (sel) sel.addEventListener('change', () => applyTheme(sel.value));
+        })();
+    </script>
+</body>
+</html>
