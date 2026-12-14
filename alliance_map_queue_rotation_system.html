@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alliance Map Queue & Rotation System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp gaming/UI icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        discord: {
+                            bg: '#1e1f22',
+                            sidebar: '#2b2d31',
+                            card: '#313338',
+                            hover: '#383a40',
+                            border: '#3f4147',
+                            blurple: '#5865f2',
+                            blurpleHover: '#4752c4',
+                            green: '#23a55a',
+                            greenHover: '#1a7f45',
+                            yellow: '#f0b232',
+                            red: '#da373c',
+                            text: '#f2f3f5',
+                            muted: '#b5bac1',
+                            subtle: '#80848e'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'slide-in': 'slideIn 0.25s ease-out forwards',
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { opacity: '0', transform: 'translateY(-8px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #1e1f22;
+            color: #f2f3f5;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        /* Custom sleek scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e1f22;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f4147;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5865f2;
+        }
+        .glass-panel {
+            background: rgba(49, 51, 56, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .glow-blurple {
+            box-shadow: 0 0 20px rgba(88, 101, 242, 0.2);
+        }
+        .glow-green {
+            box-shadow: 0 0 20px rgba(35, 165, 90, 0.25);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-discord-blurple selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation & Identity Bar -->
+    <header class="bg-discord-sidebar border-b border-discord-border sticky top-0 z-40 px-4 py-3 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand / Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg text-white text-xl font-bold shrink-0">
+                    🍁
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">Alliance Map Queue</h1>
+                        <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-discord-blurple/20 text-discord-blurple border border-discord-blurple/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-discord-green animate-ping"></span>
+                            LIVE SYNC
+                        </span>
+                    </div>
+                    <p class="text-xs text-discord-muted hidden sm:block">Zero-Shift Fluid Rotation • Realm × Kyoukai × Rare × Night</p>
+                </div>
+            </div>
+
+            <!-- Center/Right Controls: Perspective Switcher & Clock -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
+                <!-- Compare vs Old Spreadsheet Button -->
+                <button onclick="toggleModal('spreadsheet-modal', true)" class="px-3 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover border border-discord-border text-xs font-medium text-discord-muted hover:text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-table-cells text-emerald-400"></i>
+                    <span class="hidden md:inline">Why Not Sheets?</span>
+                </button>
+
+                <!-- Timezone Toggle + Clock -->
+                <button id="tz-toggle" onclick="toggleTimezone()" title="Click to switch between Server Time (PST) and Local Time" class="px-3 py-1.5 rounded-lg bg-discord-bg border border-discord-border hover:border-discord-blurple/50 text-xs font-mono flex items-center gap-2 transition">
+                    <i class="fa-regular fa-clock text-discord-blurple"></i>
+                    <span id="live-clock" class="text-discord-text font-semibold">13:38:00</span>
+                    <span id="tz-badge" class="px-1.5 py-0.5 rounded bg-discord-card text-[10px] text-discord-muted font-sans font-semibold">PST</span>
+                </button>
+
+                <!-- Perspective Simulator Selector -->
+                <div class="flex items-center gap-2 bg-discord-bg p-1.5 rounded-xl border border-discord-border">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-discord-subtle pl-1.5 hidden lg:inline">Viewing As:</span>
+                    <select id="user-selector" onchange="switchUser(this.value)" class="bg-discord-card text-white text-xs sm:text-sm font-semibold rounded-lg px-2.5 py-1 border border-discord-border focus:outline-none focus:border-discord-blurple cursor-pointer">
+                        <!-- Populated via JS -->
+                    </select>
+                    <span id="current-user-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout Container -->
+    <div class="flex-1 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-6">
+
+        <!-- Left Navigation Sidebar: Map Channels -->
+        <aside class="lg:col-span-3 flex flex-col gap-4">
+            <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-3 shadow-sm">
+                <div class="flex items-center justify-between px-2 pb-2 mb-2 border-b border-discord-border/60">
+                    <span class="text-xs font-bold uppercase tracking-wider text-discord-muted">Map Channels</span>
+                    <span class="text-[11px] text-discord-subtle">3 Active Maps</span>
+                </div>
+                <nav id="map-tabs" class="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                    <!-- Populated via JS -->
+                </nav>
+
+                <!-- Rules & Discord Bot Preview Link -->
+                <div class="mt-3 pt-3 border-t border-discord-border/60">
+                    <button onclick="selectTab('rules')" id="tab-rules" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-scroll text-amber-400 w-4 text-center"></i>
+                            <span>#access-rules & Bot</span>
+                        </span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-discord-blurple/20 text-discord-blurple font-semibold">INFO</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active User Identity Card -->
+            <div id="identity-card" class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 shadow-sm hidden lg:block">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Demo Simulation Controls (Time Fast-Forward) -->
+            <div class="bg-gradient-to-br from-discord-sidebar to-[#25272c] rounded-2xl border border-discord-blurple/30 p-4 shadow-sm">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-discord-blurple mb-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Interactive Demo Controls</span>
+                </div>
+                <p class="text-xs text-discord-muted mb-3 leading-relaxed">
+                    Test how rotations expire & ping the next player automatically—without editing spreadsheet cells.
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="fastForwardTime(60)" class="px-3 py-2 rounded-xl bg-discord-card hover:bg-discord-blurple text-white text-xs font-semibold border border-discord-border hover:border-discord-blurple transition flex items-center justify-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-forward"></i> +1 Hour
+                    </button>
+                    <button onclick="fastForwardTime(240)" class="px-3 py-2 rounded-xl bg-discord-card hover:bg-discord-blurple text-white text-xs font-semibold border border-discord-border hover:border-discord-blurple transition flex items-center justify-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-forward-fast"></i> +4 Hours
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center Main Workspace -->
+        <main class="lg:col-span-6 flex flex-col gap-5" id="main-workspace">
+            <!-- Dismissible Value Proposition Banner -->
+            <div id="value-banner" class="bg-gradient-to-r from-discord-blurple/20 via-indigo-500/15 to-emerald-500/15 border border-discord-blurple/40 rounded-2xl p-4 relative animate-slide-in">
+                <button onclick="document.getElementById('value-banner').remove()" class="absolute top-3 right-3 text-discord-muted hover:text-white w-6 h-6 rounded-lg flex items-center justify-center hover:bg-white/10 transition" title="Dismiss banner">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+                <div class="flex items-start gap-3 pr-6">
+                    <div class="w-8 h-8 rounded-lg bg-discord-blurple/30 text-discord-blurple flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-white">No Pre-Scheduled Calendar Shifts. Just Join & Grind.</h2>
+                        <p class="text-xs text-discord-muted mt-1 leading-relaxed">
+                            Instead of locking yourself into rigid 6-hour spreadsheet blocks days in advance, join the live queue whenever you're online. Auto-timers (8h Guild / 4h Alliance) and platform balance rules handle handoffs fairly.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5-Minute Spot Ready Ping Banner (Dynamic when spot opens) -->
+            <div id="ping-alert-container"></div>
+
+            <!-- Dynamic Map Content Area -->
+            <div id="map-view-container" class="flex flex-col gap-5">
+                <!-- Populated via JS -->
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Live Activity & Discord Webhook Feed -->
+        <aside class="lg:col-span-3 flex flex-col gap-4">
+            <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 shadow-sm flex flex-col h-full max-h-[760px]">
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-discord-border">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-brands fa-discord text-discord-blurple text-base"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-white">#chat-queues Feed</h3>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-discord-green/15 text-discord-green border border-discord-green/30">
+                        Bot Active
+                    </span>
+                </div>
+
+                <!-- Feed List -->
+                <div id="activity-feed" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Quick Slash Command Simulator -->
+                <div class="mt-3 pt-3 border-t border-discord-border">
+                    <div class="text-[11px] text-discord-subtle mb-1.5 flex items-center justify-between">
+                        <span>Quick Bot Command</span>
+                        <span class="font-mono text-[10px]">/join • /leave • /afk</span>
+                    </div>
+                    <form onsubmit="handleSlashCommand(event)" class="flex gap-1.5">
+                        <input id="slash-input" type="text" placeholder="Type /join or /afk..." class="flex-1 bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
+                        <button type="submit" class="px-3 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition">
+                            Send
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Spreadsheet vs Live Queue Comparison Modal -->
+    <div id="spreadsheet-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-discord-sidebar border border-discord-border rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl animate-slide-in max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 border-b border-discord-border">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-code-compare"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Spreadsheet Shifts vs. Live Rotation Queue</h3>
+                        <p class="text-xs text-discord-muted">Why alliances are ditching 4-tab Google Sheets for automated queues</p>
+                    </div>
+                </div>
+                <button onclick="toggleModal('spreadsheet-modal', false)" class="w-8 h-8 rounded-xl bg-discord-card hover:bg-discord-hover text-discord-muted hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-5">
+                <!-- Old Way -->
+                <div class="bg-discord-bg/90 border border-rose-500/30 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-excel"></i> Old Google Sheet System
+                        </span>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">#VALUE! Friction</span>
+                    </div>
+                    <ul class="space-y-2.5 text-xs text-discord-muted">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-xmark text-rose-400 mt-0.5"></i>
+                            <span><strong class="text-white">Feels like a job:</strong> Must sign up for fixed 6-hour blocks (e.g., 11:00 PM – 5:00 AM PST) days ahead.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-xmark text-rose-400 mt-0.5"></i>
+                            <span><strong class="text-white">Ghost shifts & no-shows:</strong> If real life happens, slots sit empty or cause drama over replacements.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-xmark text-rose-400 mt-0.5"></i>
+                            <span><strong class="text-white">Formula breakage:</strong> Manual timezone conversions, broken <code class="text-rose-300">#VALUE!</code> cells, and cross-referencing 4 tabs (Schedule, Sign-ups, Roster, Roles).</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-xmark text-rose-400 mt-0.5"></i>
+                            <span><strong class="text-white">Zero live visibility:</strong> You don't know if a map actually has an open spot right now without asking in Discord.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- New Way -->
+                <div class="bg-discord-bg/90 border border-emerald-500/30 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-layer-group"></i> Live Alliance Queue System
+                        </span>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Automated</span>
+                    </div>
+                    <ul class="space-y-2.5 text-xs text-discord-muted">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i>
+                            <span><strong class="text-white">Play on your schedule:</strong> Click <code class="text-emerald-300">/join</code> when you log on. No calendar commitments required.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i>
+                            <span><strong class="text-white">Fair Max Timers:</strong> Guild members get 8h max, Alliance gets 4h max—with live countdowns so everyone sees exact wait times.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i>
+                            <span><strong class="text-white">Auto Platform Distro:</strong> Enforces <code class="text-emerald-300">3 Realm | 2 Kyoukai</code> balance automatically when pulling from queue.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i>
+                            <span><strong class="text-white">5-Minute Ping Handoff:</strong> When a spot opens, #1 gets pinged in Discord. 5 mins to accept or it cleanly passes to #2.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="toggleModal('spreadsheet-modal', false)" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition">
+                    Got It, Back to Live Demo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // ==========================================
+        // 1. ROSTER & GUILD METADATA (From Screenshots)
+        // ==========================================
+        const GUILDS = {
+            Realm: { name: 'Realm', color: 'bg-sky-500/20 text-sky-300 border-sky-500/40', dot: 'bg-sky-400', tier: 1 },
+            Kyoukai: { name: 'Kyoukai', color: 'bg-purple-500/20 text-purple-300 border-purple-500/40', dot: 'bg-purple-400', tier: 1 },
+            Rare: { name: 'Rare', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40', dot: 'bg-amber-400', tier: 2 },
+            Night: { name: 'Night', color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40', dot: 'bg-indigo-400', tier: 2 }
+        };
+
+        const SIMULATED_USERS = [
+            { id: 'ItzTangy', name: 'ItzTangy', guild: 'Realm', role: 'Party Lead', priorityTier: 1, priorityLabel: 'Tier 1 • Guild Core', isAdmin: false, maxHours: 8 },
+            { id: 'Simo', name: 'Simo', guild: 'Kyoukai', role: 'Party Lead', priorityTier: 1, priorityLabel: 'Tier 1 • Alliance Lead', isAdmin: false, maxHours: 8 },
+            { id: 'stratagem', name: 'stratagem', guild: 'Realm', role: 'War Cert Member', priorityTier: 2, priorityLabel: 'Tier 2 • War Cert', isAdmin: false, maxHours: 4 },
+            { id: 'apriori', name: 'apriori', guild: 'Night', role: 'Member', priorityTier: 3, priorityLabel: 'Tier 3 • Waitlist', isAdmin: false, maxHours: 4 },
+            { id: 'Moonboi', name: 'Moonboi', guild: 'Realm', role: 'Map Manager', priorityTier: 1, priorityLabel: 'Admin • Map Manager', isAdmin: true, maxHours: 8 }
+        ];
+
+        // ==========================================
+        // 2. INITIAL APPLICATION STATE
+        // ==========================================
+        let state = {
+            currentUserId: 'ItzTangy',
+            activeTab: 'dsg3', // 'dsg3' | 'tomb' | 'kargo' | 'rules'
+            useLocalTime: false,
+            simulatedOffsetMinutes: 0,
+            activePing: null, // { mapId, player, secondsLeft, freedSlotIndex }
+            maps: {
+                dsg3: {
+                    id: 'dsg3',
+                    channelTag: '#dsg3-queue',
+                    name: 'Sleepy Dungeon 3',
+                    channelNum: 22,
+                    minLevel: '53+',
+                    capacity: 5,
+                    platformRule: { Realm: 3, Kyoukai: 2 },
+                    activeParty: [
+                        { name: 'Tunas', guild: 'Realm', role: 'Party Lead', priority: true, remainingMins: 145, maxMins: 480, joinedAgo: '5h 35m ago' },
+                        { name: 'movement', guild: 'Realm', role: 'War Cert Member', priority: true, remainingMins: 210, maxMins: 480, joinedAgo: '4h 30m ago' },
+                        { name: 'ItzTangy', guild: 'Realm', role: 'Party Lead', priority: true, remainingMins: 320, maxMins: 480, joinedAgo: '2h 40m ago' },
+                        { name: 'Shelley', guild: 'Kyoukai', role: 'War Cert Member', priority: false, remainingMins: 48, maxMins: 240, joinedAgo: '3h 12m ago' },
+                        { name: 'Sinsenza', guild: 'Kyoukai', role: 'Party Lead', priority: false, remainingMins: 190, maxMins: 480, joinedAgo: '4h 50m ago' }
+                    ],
+                    queue: [
+                        { name: 'apriori', guild: 'Night', role: 'Member', tier: 3, waitedMins: 660, status: 'waiting' },
+                        { name: 'K3V1n', guild: 'Kyoukai', role: 'Party Lead', tier: 1, waitedMins: 42, status: 'waiting' },
+                        { name: 'Jeazard', guild: 'Realm', role: 'Party Lead', tier: 1, waitedMins: 25, status: 'waiting' },
+                        { name: 'aMoodieChing', guild: 'Kyoukai', role: 'War Cert Member', tier: 2, waitedMins: 14, status: 'waiting' }
+                    ]
+                },
+                tomb: {
+                    id: 'tomb',
+                    channelTag: '#tomb-queue',
+                    name: 'Tomb of the Ancestors',
+                    channelNum: 14,
+                    minLevel: '70+',
+                    capacity: 5,
+                    platformRule: { Realm: 3, Kyoukai: 2 },
+                    activeParty: [
+                        { name: 'AncientPanda', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingMins: 390, maxMins: 480, joinedAgo: '1h 30m ago' },
+                        { name: 'GeneralJ', guild: 'Realm', role: 'Party Lead', priority: true, remainingMins: 85, maxMins: 480, joinedAgo: '6h 35m ago' },
+                        { name: 'Kenki', guild: 'Rare', role: 'Party Lead', priority: false, remainingMins: 120, maxMins: 240, joinedAgo: '2h 00m ago' },
+                        { name: 'Breez', guild: 'Realm', role: 'War Cert Member', priority: false, remainingMins: 175, maxMins: 240, joinedAgo: '1h 05m ago' }
+                    ],
+                    queue: [
+                        { name: 'Simo', guild: 'Kyoukai', role: 'Party Lead', tier: 1, waitedMins: 19, status: 'waiting' },
+                        { name: 'Desillias', guild: 'Night', role: 'Party Lead', tier: 2, waitedMins: 8, status: 'waiting' }
+                    ]
+                },
+                kargo: {
+                    id: 'kargo',
+                    channelTag: '#kargo-queue',
+                    name: 'Kargo Sanctuary',
+                    channelNum: 8,
+                    minLevel: '85+',
+                    capacity: 5,
+                    platformRule: { Realm: 2, Kyoukai: 3 },
+                    activeParty: [
+                        { name: 'Shaken', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingMins: 410, maxMins: 480, joinedAgo: '1h 10m ago' },
+                        { name: 'UltraSin', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingMins: 265, maxMins: 480, joinedAgo: '3h 35m ago' },
+                        { name: 'Ceylon', guild: 'Realm', role: 'War Cert Member', priority: false, remainingMins: 32, maxMins: 240, joinedAgo: '3h 28m ago' },
+                        { name: 'Hoox', guild: 'Realm', role: 'War Cert Member', priority: false, remainingMins: 155, maxMins: 240, joinedAgo: '1h 25m ago' },
+                        { name: 'Lightwarden', guild: 'Kyoukai', role: 'War Cert Member', priority: true, remainingMins: 300, maxMins: 480, joinedAgo: '3h 00m ago' }
+                    ],
+                    queue: [
+                        { name: 'stratagem', guild: 'Realm', role: 'War Cert Member', tier: 2, waitedMins: 31, status: 'waiting' }
+                    ]
+                }
+            },
+            activityLog: [
+                { time: '13:36', type: 'ping', text: 'Shelley (Kyoukai) in #dsg3-queue has 48m left on 4h rotation.' },
+                { time: '13:24', type: 'join', text: 'aMoodieChing (Kyoukai • Tier 2) joined #dsg3-queue.' },
+                { time: '13:13', type: 'join', text: 'Jeazard (Realm • Tier 1) joined #dsg3-queue (Auto-sorted by Priority).' },
+                { time: '12:56', type: 'rotate', text: 'REFiEX completed 8h shift in #dsg3-queue; Sinsenza pulled from queue.' },
+                { time: '12:40', type: 'system', text: 'Platform Balance verified: 3 Realm | 2 Kyoukai active in Ch. 22.' }
+            ]
+        };
+
+        // Sort queues properly on boot (Tier 1 -> Tier 2 -> Tier 3, then longest waitedMins first)
+        function sortQueue(queue) {
+            return queue.sort((a, b) => {
+                if (a.tier !== b.tier) return a.tier - b.tier;
+                return b.waitedMins - a.waitedMins;
+            });
+        }
+        Object.values(state.maps).forEach(m => sortQueue(m.queue));
+
+        // ==========================================
+        // 3. HELPER FUNCTIONS
+        // ==========================================
+        function getCurrentUser() {
+            return SIMULATED_USERS.find(u => u.id === state.currentUserId);
+        }
+
+        function formatDuration(totalMins) {
+            if (totalMins <= 0) return '0m';
+            const h = Math.floor(totalMins / 60);
+            const m = totalMins % 60;
+            if (h === 0) return `${m}m`;
+            return `${h}h ${m.toString().padStart(2, '0')}m`;
+        }
+
+        function getFormattedNow() {
+            const now = new Date(Date.now() + state.simulatedOffsetMinutes * 60000);
+            if (!state.useLocalTime) {
+                // Convert to PST (UTC-8)
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const pst = new Date(utc + (3600000 * -8));
+                return pst.toTimeString().slice(0, 5);
+            }
+            return now.toTimeString().slice(0, 5);
+        }
+
+        function addLog(type, text) {
+            state.activityLog.unshift({
+                time: getFormattedNow(),
+                type,
+                text
+            });
+            if (state.activityLog.length > 30) state.activityLog.pop();
+            renderActivityFeed();
+        }
+
+        function showToast(title, message, variant = 'blurple') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                blurple: 'border-discord-blurple bg-discord-sidebar text-white',
+                green: 'border-discord-green bg-discord-sidebar text-white',
+                yellow: 'border-discord-yellow bg-discord-sidebar text-white',
+                red: 'border-discord-red bg-discord-sidebar text-white'
+            };
+            const icons = {
+                blurple: '<i class="fa-solid fa-bell text-discord-blurple"></i>',
+                green: '<i class="fa-solid fa-circle-check text-discord-green"></i>',
+                yellow: '<i class="fa-solid fa-triangle-exclamation text-discord-yellow"></i>',
+                red: '<i class="fa-solid fa-circle-xmark text-discord-red"></i>'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto border-l-4 ${colors[variant]} rounded-xl p-3.5 shadow-2xl border border-discord-border flex items-start gap-3 animate-slide-in`;
+            toast.innerHTML = `
+                <div class="mt-0.5 text-base">${icons[variant]}</div>
+                <div class="flex-1">
+                    <div class="text-xs font-bold">${title}</div>
+                    <div class="text-[11px] text-discord-muted mt-0.5 leading-snug">${message}</div>
+                </div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 4000);
+        }
+
+        function toggleModal(id, show) {
+            const el = document.getElementById(id);
+            if (show) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        // ==========================================
+        // 4. USER ACTIONS & QUEUE LOGIC
+        // ==========================================
+        function switchUser(userId) {
+            state.currentUserId = userId;
+            const u = getCurrentUser();
+            showToast(`Switched Perspective: ${u.name}`, `${u.guild} • ${u.priorityLabel}`, 'blurple');
+            renderAll();
+        }
+
+        function selectTab(tabId) {
+            state.activeTab = tabId;
+            renderAll();
+        }
+
+        function toggleTimezone() {
+            state.useLocalTime = !state.useLocalTime;
+            document.getElementById('tz-badge').textContent = state.useLocalTime ? 'LOCAL' : 'PST';
+            updateClock();
+            renderMapWorkspace();
+        }
+
+        function joinQueue(mapId) {
+            const map = state.maps[mapId];
+            const user = getCurrentUser();
+
+            if (map.activeParty.some(p => p.name === user.name)) {
+                showToast('Already In Map', `You are already grinding in ${map.name} (Ch. ${map.channelNum}).`, 'yellow');
+                return;
+            }
+            if (map.queue.some(q => q.name === user.name)) {
+                showToast('Already Queued', `You are already in ${map.channelTag}.`, 'yellow');
+                return;
+            }
+
+            // If map has open capacity (< 5), enter immediately!
+            if (map.activeParty.length < map.capacity && !state.activePing) {
+                const maxMins = user.maxHours * 60;
+                map.activeParty.push({
+                    name: user.name,
+                    guild: user.guild,
+                    role: user.role,
+                    priority: user.priorityTier === 1,
+                    remainingMins: maxMins,
+                    maxMins: maxMins,
+                    joinedAgo: 'Just now'
+                });
+                addLog('join', `${user.name} (${user.guild}) entered open slot in ${map.name} Ch.${map.channelNum}!`);
+                showToast('Entered Map Immediately!', `Open slot available in ${map.name} (Ch. ${map.channelNum}).`, 'green');
+            } else {
+                map.queue.push({
+                    name: user.name,
+                    guild: user.guild,
+                    role: user.role,
+                    tier: user.priorityTier,
+                    waitedMins: 0,
+                    status: 'waiting'
+                });
+                sortQueue(map.queue);
+                const pos = map.queue.findIndex(q => q.name === user.name) + 1;
+                addLog('join', `${user.name} (${user.guild} • Tier ${user.priorityTier}) joined ${map.channelTag} at #${pos}.`);
+                showToast(`Joined ${map.channelTag} (#${pos})`, `Auto-sorted by ${user.priorityLabel}. No fixed shift needed.`, 'green');
+            }
+            renderAll();
+        }
+
+        function leaveQueue(mapId, targetName = null) {
+            const map = state.maps[mapId];
+            const nameToRemove = targetName || getCurrentUser().name;
+            const idx = map.queue.findIndex(q => q.name === nameToRemove);
+            if (idx !== -1) {
+                map.queue.splice(idx, 1);
+                addLog('leave', `${nameToRemove} left ${map.channelTag}.`);
+                showToast('Removed from Queue', `${nameToRemove} left ${map.channelTag}.`, 'blurple');
+                renderAll();
+            }
+        }
+
+        function toggleAfk(mapId) {
+            const map = state.maps[mapId];
+            const user = getCurrentUser();
+            const entry = map.queue.find(q => q.name === user.name);
+            if (!entry) return;
+
+            entry.status = entry.status === 'afk' ? 'waiting' : 'afk';
+            const msg = entry.status === 'afk'
+                ? `${user.name} paused queue spot (15m AFK grace period — spot preserved).`
+                : `${user.name} returned from AFK and is ready for pulls.`;
+            addLog('system', msg);
+            showToast(entry.status === 'afk' ? 'AFK Grace Active (15m)' : 'Back & Ready!', msg, 'yellow');
+            renderAll();
+        }
+
+        function leaveActiveParty(mapId, playerName) {
+            const map = state.maps[mapId];
+            const idx = map.activeParty.findIndex(p => p.name === playerName);
+            if (idx === -1) return;
+
+            map.activeParty.splice(idx, 1);
+            addLog('rotate', `${playerName} finished rotation & left ${map.name} Ch.${map.channelNum}.`);
+            showToast('Rotation Complete', `${playerName} freed up a slot in ${map.name}.`, 'blurple');
+
+            triggerNextPing(mapId);
+            renderAll();
+        }
+
+        function triggerNextPing(mapId) {
+            const map = state.maps[mapId];
+            if (map.activeParty.length >= map.capacity) return;
+
+            // Find first non-AFK person in priority queue
+            const nextCandidate = map.queue.find(q => q.status !== 'afk');
+            if (nextCandidate) {
+                state.activePing = {
+                    mapId: map.id,
+                    mapName: map.name,
+                    channelTag: map.channelTag,
+                    channelNum: map.channelNum,
+                    player: nextCandidate,
+                    secondsLeft: 300 // 5 minutes
+                };
+                addLog('ping', `🔔 PINGED @${nextCandidate.name} (${nextCandidate.guild}) for open spot in ${map.channelTag}! (5m to accept)`);
+            }
+        }
+
+        function acceptPing() {
+            if (!state.activePing) return;
+            const { mapId, player } = state.activePing;
+            const map = state.maps[mapId];
+
+            // Remove from queue
+            map.queue = map.queue.filter(q => q.name !== player.name);
+
+            // Add to active party
+            const maxMins = player.tier === 1 ? 480 : 240;
+            map.activeParty.push({
+                name: player.name,
+                guild: player.guild,
+                role: player.role,
+                priority: player.tier === 1,
+                remainingMins: maxMins,
+                maxMins: maxMins,
+                joinedAgo: 'Just now'
+            });
+
+            addLog('join', `✅ ${player.name} accepted ping and entered ${map.name} Ch.${map.channelNum}!`);
+            showToast('Spot Claimed!', `${player.name} is now active in ${map.name} (Ch. ${map.channelNum}).`, 'green');
+            state.activePing = null;
+            renderAll();
+        }
+
+        function passPing(reason = 'passed') {
+            if (!state.activePing) return;
+            const { mapId, player } = state.activePing;
+            const map = state.maps[mapId];
+
+            // Move player to bottom of their tier or remove if timed out
+            map.queue = map.queue.filter(q => q.name !== player.name);
+            if (reason === 'snooze') {
+                player.waitedMins = 0;
+                map.queue.push(player);
+                sortQueue(map.queue);
+                addLog('system', `⏭️ ${player.name} snoozed ping; moved behind active tier peers.`);
+            } else {
+                addLog('leave', `⌛ ${player.name} missed 5m ping window in ${map.channelTag}; spot passed to next.`);
+            }
+
+            state.activePing = null;
+            triggerNextPing(mapId);
+            renderAll();
+        }
+
+        function adminForcePull(mapId, playerName) {
+            const map = state.maps[mapId];
+            const idx = map.queue.findIndex(q => q.name === playerName);
+            if (idx === -1) return;
+
+            const [player] = map.queue.splice(idx, 1);
+            const maxMins = player.tier === 1 ? 480 : 240;
+            map.activeParty.push({
+                name: player.name,
+                guild: player.guild,
+                role: player.role,
+                priority: player.tier === 1,
+                remainingMins: maxMins,
+                maxMins: maxMins,
+                joinedAgo: 'Admin Pulled'
+            });
+            addLog('system', `🛡️ Admin Moonboi pulled ${player.name} into ${map.name} (${map.activeParty.length}/${map.capacity}).`);
+            showToast('Admin Pull Executed', `${player.name} added to ${map.name}.`, 'blurple');
+            renderAll();
+        }
+
+        // Demo Time Fast-Forward
+        function fastForwardTime(mins) {
+            state.simulatedOffsetMinutes += mins;
+            let rotationsTriggered = 0;
+
+            Object.values(state.maps).forEach(map => {
+                // Increment queue wait times
+                map.queue.forEach(q => q.waitedMins += mins);
+
+                // Decrement active timers
+                const expired = [];
+                map.activeParty.forEach(p => {
+                    p.remainingMins -= mins;
+                    if (p.remainingMins <= 0) {
+                        expired.push(p.name);
+                    }
+                });
+
+                if (expired.length > 0) {
+                    map.activeParty = map.activeParty.filter(p => p.remainingMins > 0);
+                    expired.forEach(name => {
+                        addLog('rotate', `⏰ ${name}'s max rotation ended in ${map.name}. Spot opened!`);
+                        rotationsTriggered++;
+                    });
+                    if (!state.activePing) {
+                        triggerNextPing(map.id);
+                    }
+                }
+            });
+
+            updateClock();
+            showToast(`Fast-Forwarded +${mins / 60}h`, rotationsTriggered > 0 ? `${rotationsTriggered} player rotation(s) completed & auto-pinged!` : 'All active timers updated.', 'blurple');
+            renderAll();
+        }
+
+        function handleSlashCommand(e) {
+            e.preventDefault();
+            const input = document.getElementById('slash-input');
+            const cmd = input.value.trim().toLowerCase();
+            input.value = '';
+            if (!cmd) return;
+
+            const targetMapId = state.activeTab === 'rules' ? 'dsg3' : state.activeTab;
+
+            if (cmd.startsWith('/join')) {
+                joinQueue(targetMapId);
+            } else if (cmd.startsWith('/leave')) {
+                leaveQueue(targetMapId);
+            } else if (cmd.startsWith('/afk')) {
+                toggleAfk(targetMapId);
+            } else if (cmd.startsWith('/pull') && getCurrentUser().isAdmin) {
+                const map = state.maps[targetMapId];
+                if (map.queue.length > 0) adminForcePull(targetMapId, map.queue[0].name);
+            } else {
+                addLog('system', `Bot: Unknown command "${cmd}". Try /join, /leave, or /afk.`);
+            }
+        }
+
+        // ==========================================
+        // 5. RENDERING FUNCTIONS
+        // ==========================================
+        function renderUserSelector() {
+            const select = document.getElementById('user-selector');
+            select.innerHTML = SIMULATED_USERS.map(u => `
+                <option value="${u.id}" ${u.id === state.currentUserId ? 'selected' : ''}>
+                    ${u.name} (${u.guild}${u.isAdmin ? ' • Admin' : ''})
+                </option>
+            `).join('');
+
+            const user = getCurrentUser();
+            const g = GUILDS[user.guild];
+            const badge = document.getElementById('current-user-badge');
+            badge.className = `hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${g.color}`;
+            badge.textContent = user.isAdmin ? '🛡️ Admin' : `Tier ${user.priorityTier}`;
+
+            // Render Left Sidebar Identity Card
+            const idCard = document.getElementById('identity-card');
+            idCard.innerHTML = `
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-discord-card border border-discord-border flex items-center justify-center font-bold text-base text-white">
+                        ${user.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-sm text-white truncate flex items-center gap-1.5">
+                            ${user.name}
+                            ${user.priorityTier === 1 ? '<span title="Priority Core">✨</span>' : ''}
+                        </div>
+                        <div class="text-xs text-discord-muted truncate">${user.role}</div>
+                    </div>
+                </div>
+                <div class="space-y-1.5 text-xs bg-discord-bg/80 rounded-xl p-2.5 border border-discord-border/60">
+                    <div class="flex justify-between">
+                        <span class="text-discord-subtle">Guild Tag</span>
+                        <span class="font-semibold text-white">${user.guild}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-discord-subtle">Queue Priority</span>
+                        <span class="font-semibold text-amber-300">Tier ${user.priorityTier}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-discord-subtle">Max Grind Cap</span>
+                        <span class="font-mono font-semibold text-emerald-400">${user.maxHours}h Rotation</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMapTabs() {
+            const container = document.getElementById('map-tabs');
+            container.innerHTML = Object.values(state.maps).map(m => {
+                const isActive = state.activeTab === m.id;
+                const isFull = m.activeParty.length >= m.capacity;
+                return `
+                    <button onclick="selectTab('${m.id}')" class="shrink-0 lg:w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition ${
+                        isActive
+                            ? 'bg-discord-hover text-white font-semibold shadow-sm border border-discord-border'
+                            : 'text-discord-muted hover:bg-discord-hover/60 hover:text-white'
+                    }">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-discord-subtle font-mono text-sm">#</span>
+                            <div class="truncate">
+                                <div class="text-xs sm:text-sm truncate">${m.channelTag.replace('#', '')}</div>
+                                <div class="text-[10px] text-discord-subtle hidden lg:block">Ch.${m.channelNum} • Lv.${m.minLevel}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 ml-2 shrink-0">
+                            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded ${
+                                isFull ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'
+                            }">${m.activeParty.length}/${m.capacity}</span>
+                            ${m.queue.length > 0 ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-discord-blurple text-white">+${m.queue.length}</span>` : ''}
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            const rulesBtn = document.getElementById('tab-rules');
+            if (state.activeTab === 'rules') {
+                rulesBtn.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition bg-discord-hover text-white border border-discord-border';
+            } else {
+                rulesBtn.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white';
+            }
+        }
+
+        function renderPingBanner() {
+            const container = document.getElementById('ping-alert-container');
+            if (!state.activePing) {
+                container.innerHTML = '';
+                return;
+            }
+            const ping = state.activePing;
+            const user = getCurrentUser();
+            const canAct = user.name === ping.player.name || user.isAdmin;
+            const mins = Math.floor(ping.secondsLeft / 60);
+            const secs = (ping.secondsLeft % 60).toString().padStart(2, '0');
+
+            container.innerHTML = `
+                <div class="bg-gradient-to-r from-amber-500/20 via-discord-card to-emerald-500/20 border-2 border-amber-400/70 rounded-2xl p-4 shadow-xl animate-slide-in">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center text-lg animate-bounce shrink-0">
+                                🔔
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Spot Ready Handoff</span>
+                                    <span class="font-mono text-xs px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 font-bold">${mins}:${secs} left</span>
+                                </div>
+                                <p class="text-xs sm:text-sm text-white mt-0.5">
+                                    <strong>@${ping.player.name}</strong> (${ping.player.guild}) is up next for <strong>${ping.mapName} (Ch. ${ping.channelNum})</strong>!
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 ml-auto">
+                            ${canAct ? `
+                                <button onclick="acceptPing()" class="px-3.5 py-2 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-check"></i> Accept & Enter Map
+                                </button>
+                                <button onclick="passPing('snooze')" class="px-3 py-2 rounded-xl bg-discord-hover hover:bg-discord-border text-discord-muted hover:text-white text-xs font-semibold transition">
+                                    Snooze
+                                </button>
+                            ` : `
+                                <span class="text-[11px] text-discord-muted italic">Waiting for ${ping.player.name} (or switch user above to test)</span>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMapWorkspace() {
+            const container = document.getElementById('map-view-container');
+
+            if (state.activeTab === 'rules') {
+                container.innerHTML = renderRulesView();
+                return;
+            }
+
+            const map = state.maps[state.activeTab];
+            const user = getCurrentUser();
+            const isUserInParty = map.activeParty.some(p => p.name === user.name);
+            const userQueueEntry = map.queue.find(q => q.name === user.name);
+
+            // Calculate Platform Distribution (e.g., Realm vs Kyoukai)
+            const realmCount = map.activeParty.filter(p => p.guild === 'Realm').length;
+            const kyoukaiCount = map.activeParty.filter(p => p.guild === 'Kyoukai').length;
+            const otherCount = map.activeParty.length - realmCount - kyoukaiCount;
+
+            // Earliest expiring timer for wait estimate
+            const sortedTimers = [...map.activeParty].sort((a, b) => a.remainingMins - b.remainingMins);
+
+            container.innerHTML = `
+                <!-- 1. CURRENT ACTIVE PARTY CARD -->
+                <section class="bg-discord-sidebar rounded-2xl border border-discord-border overflow-hidden shadow-md">
+                    <!-- Header -->
+                    <div class="p-4 sm:p-5 border-b border-discord-border bg-gradient-to-r from-discord-card to-discord-sidebar">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-lg">🍁</span>
+                                    <h2 class="text-base sm:text-lg font-extrabold text-white">${map.name} — Current Party</h2>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3 mt-1 text-xs text-discord-muted">
+                                    <span class="flex items-center gap-1"><i class="fa-solid fa-tower-broadcast text-rose-400"></i> Channel ${map.channelNum}</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1"><i class="fa-solid fa-bullseye text-amber-400"></i> Level ${map.minLevel}</span>
+                                    <span>•</span>
+                                    <span class="font-mono font-semibold ${map.activeParty.length > map.capacity ? 'text-amber-300' : 'text-emerald-400'}">
+                                        Slots: ${map.activeParty.length} / ${map.capacity}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Platform Balance Pill -->
+                            <div class="bg-discord-bg/90 border border-discord-border rounded-xl px-3 py-2 text-xs">
+                                <div class="text-[10px] uppercase tracking-wider text-discord-subtle font-bold mb-1">Alliance Platform Distro</div>
+                                <div class="flex items-center gap-2 font-semibold">
+                                    <span class="text-sky-300">${realmCount} Realm</span>
+                                    <span class="text-discord-subtle">|</span>
+                                    <span class="text-purple-300">${kyoukaiCount} Kyoukai</span>
+                                    ${otherCount > 0 ? `<span class="text-discord-subtle">|</span><span class="text-amber-300">${otherCount} Ally</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Slots List -->
+                    <div class="p-4 sm:p-5 space-y-2.5">
+                        ${map.activeParty.map((member, idx) => {
+                            const g = GUILDS[member.guild] || GUILDS.Realm;
+                            const pct = Math.max(4, Math.min(100, Math.round((member.remainingMins / member.maxMins) * 100)));
+                            const isUrgent = member.remainingMins <= 60;
+                            const canLeave = member.name === user.name || user.isAdmin;
+
+                            return `
+                                <div class="bg-discord-card/90 hover:bg-discord-hover/70 border border-discord-border/80 rounded-xl p-3 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-7 h-7 rounded-lg bg-discord-bg border border-discord-border flex items-center justify-center font-mono text-xs font-bold text-discord-muted shrink-0">
+                                            ${idx + 1}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                ${member.priority ? '<span title="Priority Slot" class="text-xs">✨</span>' : ''}
+                                                <span class="font-bold text-sm text-white truncate">${member.name}</span>
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${g.color}">${member.guild}</span>
+                                                <span class="text-[11px] text-discord-subtle hidden md:inline">• ${member.role}</span>
+                                            </div>
+                                            <div class="text-[11px] text-discord-subtle mt-0.5">
+                                                Entered ${member.joinedAgo} • Max Cap: ${member.maxMins / 60}h
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Live Countdown & Leave Button -->
+                                    <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                                        <div class="w-32 sm:w-36">
+                                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                                <span class="text-discord-subtle">Rotates in</span>
+                                                <span class="${isUrgent ? 'text-amber-300 font-bold' : 'text-discord-text'}">${formatDuration(member.remainingMins)}</span>
+                                            </div>
+                                            <div class="w-full h-1.5 bg-discord-bg rounded-full overflow-hidden">
+                                                <div class="h-full rounded-full transition-all duration-500 ${isUrgent ? 'bg-amber-400' : 'bg-discord-green'}" style="width: ${pct}%"></div>
+                                            </div>
+                                        </div>
+
+                                        ${canLeave ? `
+                                            <button onclick="leaveActiveParty('${map.id}', '${member.name}')" title="Finish session & pass spot to queue" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 text-[11px] font-semibold transition">
+                                                ${member.name === user.name ? 'Finish / Leave' : 'Rotate Out'}
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </section>
+
+                <!-- 2. LIVE WAITLIST QUEUE CARD -->
+                <section class="bg-discord-sidebar rounded-2xl border border-discord-border overflow-hidden shadow-md">
+                    <div class="p-4 sm:p-5 border-b border-discord-border flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-base">⏳</span>
+                                <h3 class="text-base font-extrabold text-white">${map.name} — Live Queue</h3>
+                                <span class="font-mono text-xs px-2 py-0.5 rounded-full bg-discord-blurple/20 text-discord-blurple font-bold">
+                                    ${map.queue.length} Waiting
+                                </span>
+                            </div>
+                            <p class="text-xs text-discord-muted mt-0.5">
+                                Auto-sorted by Priority Tier → Wait Time. Leave queue if unavailable.
+                            </p>
+                        </div>
+
+                        <!-- Primary Action Buttons (Discord Style) -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            ${!isUserInParty && !userQueueEntry ? `
+                                <button onclick="joinQueue('${map.id}')" class="px-4 py-2 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold shadow-md glow-green transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus"></i> Join Queue
+                                </button>
+                            ` : ''}
+
+                            ${userQueueEntry ? `
+                                <button onclick="toggleAfk('${map.id}')" class="px-3 py-2 rounded-xl ${userQueueEntry.status === 'afk' ? 'bg-amber-500 text-black font-bold' : 'bg-discord-card hover:bg-discord-hover text-amber-300 border border-amber-500/40'} text-xs font-semibold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-mug-hot"></i> ${userQueueEntry.status === 'afk' ? 'Resume (AFK)' : 'AFK Pause (15m)'}
+                                </button>
+                                <button onclick="leaveQueue('${map.id}')" class="px-3.5 py-2 rounded-xl bg-discord-red hover:bg-rose-600 text-white text-xs font-bold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-right-from-bracket"></i> Leave Queue
+                                </button>
+                            ` : ''}
+
+                            ${user.isAdmin && map.queue.length > 0 ? `
+                                <button onclick="adminForcePull('${map.id}', '${map.queue[0].name}')" class="px-3.5 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bolt"></i> Pull #1
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Queue Rows -->
+                    <div class="p-4 sm:p-5">
+                        ${map.queue.length === 0 ? `
+                            <div class="text-center py-8 bg-discord-bg/50 rounded-xl border border-dashed border-discord-border">
+                                <p class="text-sm font-semibold text-discord-muted">Queue is currently empty!</p>
+                                <p class="text-xs text-discord-subtle mt-1">Click "Join Queue" to claim the next opening immediately.</p>
+                            </div>
+                        ` : `
+                            <div class="space-y-2">
+                                ${map.queue.map((entry, idx) => {
+                                    const g = GUILDS[entry.guild] || GUILDS.Realm;
+                                    const estTimer = sortedTimers[idx % sortedTimers.length];
+                                    const estWait = estTimer ? formatDuration(estTimer.remainingMins + Math.floor(idx / sortedTimers.length) * 240) : 'Soon';
+                                    const isMe = entry.name === user.name;
+
+                                    return `
+                                        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border transition ${
+                                            isMe
+                                                ? 'bg-discord-blurple/15 border-discord-blurple/50'
+                                                : 'bg-discord-bg/70 border-discord-border/70 hover:bg-discord-card'
+                                        }">
+                                            <div class="flex items-center gap-3">
+                                                <span class="w-6 h-6 rounded-md bg-discord-card text-xs font-mono font-bold flex items-center justify-center text-white border border-discord-border">
+                                                    ${idx + 1}
+                                                </span>
+                                                <div>
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="font-bold text-sm text-white">${entry.name}</span>
+                                                        ${isMe ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-discord-blurple text-white">YOU</span>' : ''}
+                                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${g.color}">${entry.guild}</span>
+                                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-discord-card text-discord-muted border border-discord-border">
+                                                            Tier ${entry.tier}
+                                                        </span>
+                                                        ${entry.status === 'afk' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⏸ AFK (Held)</span>' : ''}
+                                                    </div>
+                                                    <div class="text-[11px] text-discord-subtle mt-0.5">
+                                                        Queued ${formatDuration(entry.waitedMins)} ago • ${entry.role}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center gap-3 ml-auto">
+                                                <div class="text-right">
+                                                    <div class="text-[10px] uppercase tracking-wider text-discord-subtle">Est. Entry</div>
+                                                    <div class="text-xs font-mono font-semibold text-emerald-400">~${estWait}</div>
+                                                </div>
+                                                ${user.isAdmin ? `
+                                                    <button onclick="adminForcePull('${map.id}', '${entry.name}')" title="Admin Force Pull" class="px-2.5 py-1.5 rounded-lg bg-discord-blurple/20 hover:bg-discord-blurple text-discord-blurple hover:text-white text-xs font-semibold transition">
+                                                        Pull
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `}
+                    </div>
+                </section>
+            `;
+        }
+
+        function renderRulesView() {
+            return `
+                <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-5 sm:p-6 space-y-5 shadow-md animate-slide-in">
+                    <div class="flex items-center justify-between border-b border-discord-border pb-4">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">📜</span>
+                            <div>
+                                <h2 class="text-lg font-extrabold text-white">Alliance Map Queue Rules & Automation</h2>
+                                <p class="text-xs text-discord-muted">Synced automatically between Discord Bot & Web Dashboard</p>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
+                            ✅ 147 Members Acknowledged
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
+                            <h3 class="font-bold text-sm text-amber-300">1. Automatic Queue Priority Tiers</h3>
+                            <ol class="space-y-1.5 text-discord-muted list-decimal list-inside">
+                                <li><strong class="text-white">Guild Members (Realm / Kyoukai Core):</strong> 8h max rotation</li>
+                                <li><strong class="text-white">Alliance Members & War Cert:</strong> 4h max rotation</li>
+                                <li><strong class="text-white">Guild Waitlist & Friends:</strong> 4h max rotation</li>
+                                <li><strong class="text-white">VIP / Training Rotation:</strong> Dynamic slots</li>
+                            </ol>
+                            <p class="text-[11px] text-discord-subtle pt-1">
+                                No manual sorting needed—joining automatically places you in the exact fair slot based on your Discord role.
+                            </p>
+                        </div>
+
+                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
+                            <h3 class="font-bold text-sm text-discord-blurple">2. 5-Minute Pings & AFK Grace</h3>
+                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
+                                <li>Available spots ping you directly in <code class="text-discord-blurple">#chat-queues</code>.</li>
+                                <li>You have <strong class="text-white">5 minutes</strong> to click Accept before it passes cleanly to #2.</li>
+                                <li>Need a quick break? Hit <strong class="text-amber-300">AFK Pause</strong> to hold your spot for 15 minutes without losing priority.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 text-xs space-y-2">
+                        <h3 class="font-bold text-sm text-emerald-400">3. Channel Support & KS Defense</h3>
+                        <p class="text-discord-muted leading-relaxed">
+                            Active party members are expected to help defend alliance channels when requested. Do not engage or argue with KSers—flag an Admin / Map Manager (<strong class="text-white">Moonboi</strong>) directly through the dashboard.
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActivityFeed() {
+            const feed = document.getElementById('activity-feed');
+            const badgeColors = {
+                join: 'border-l-emerald-400 bg-emerald-500/5',
+                leave: 'border-l-rose-400 bg-rose-500/5',
+                ping: 'border-l-amber-400 bg-amber-500/10',
+                rotate: 'border-l-purple-400 bg-purple-500/5',
+                system: 'border-l-discord-blurple bg-discord-bg/60'
+            };
+
+            feed.innerHTML = state.activityLog.map(item => `
+                <div class="p-2.5 rounded-lg border border-discord-border/50 border-l-2 ${badgeColors[item.type] || badgeColors.system}">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-discord-subtle mb-0.5">
+                        <span>Queue Bot</span>
+                        <span>${item.time}</span>
+                    </div>
+                    <p class="text-discord-text leading-snug">${item.text}</p>
+                </div>
+            `).join('');
+        }
+
+        function updateClock() {
+            const now = new Date(Date.now() + state.simulatedOffsetMinutes * 60000);
+            let display;
+            if (!state.useLocalTime) {
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const pst = new Date(utc + (3600000 * -8));
+                display = pst.toTimeString().slice(0, 8);
+            } else {
+                display = now.toTimeString().slice(0, 8);
+            }
+            document.getElementById('live-clock').textContent = display;
+        }
+
+        function renderAll() {
+            renderUserSelector();
+            renderMapTabs();
+            renderPingBanner();
+            renderMapWorkspace();
+            renderActivityFeed();
+        }
+
+        // ==========================================
+        // 6. INITIALIZATION & LIVE TICKER
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+            updateClock();
+
+            // Live 1-second ticker for clock & active 5-minute handoff ping countdown
+            setInterval(() => {
+                updateClock();
+                if (state.activePing) {
+                    state.activePing.secondsLeft--;
+                    if (state.activePing.secondsLeft <= 0) {
+                        passPing('timeout');
+                    } else {
+                        renderPingBanner();
+                    }
+                }
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
