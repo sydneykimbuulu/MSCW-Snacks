@@ -164,7 +164,7 @@
                     <button onclick="selectTab('rules')" id="tab-rules" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
                         <span class="flex items-center gap-2.5">
                             <i class="fa-solid fa-scroll text-amber-400 w-4 text-center"></i>
-                            <span>#access-rules & Bot</span>
+                            <span>#map-rules & Bot</span>
                         </span>
                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-discord-blurple/20 text-discord-blurple font-semibold">INFO</span>
                     </button>
@@ -440,6 +440,8 @@
             useLocalTime: false,
             simulatedOffsetMinutes: 0,
             activePing: null, // { mapId, player, secondsLeft, freedSlotIndex }
+            rulesAckedBy: ['ItzTangy', 'Simo', 'Tunas', 'Shelley', 'Moonboi'],
+            baseRulesAckCount: 147,
             roster: INITIAL_ROSTER.map(r => ({
                 ...r,
                 isAdmin: Boolean(r.isAdmin || r.role === 'Map Manager')
@@ -643,6 +645,7 @@
 
         function toggleModal(id, show) {
             const el = document.getElementById(id);
+            if (!el) return;
             if (show) {
                 el.classList.remove('hidden');
                 el.classList.add('flex');
@@ -655,6 +658,35 @@
         // ==========================================
         // 4. USER ACTIONS & QUEUE LOGIC
         // ==========================================
+        function selectTab(tabId) {
+            state.activeTab = tabId;
+            renderAll();
+        }
+
+        function toggleTimezone() {
+            state.useLocalTime = !state.useLocalTime;
+            const badge = document.getElementById('tz-badge');
+            if (badge) {
+                badge.textContent = state.useLocalTime ? 'LOCAL' : 'PST';
+            }
+            updateClock();
+            showToast('Timezone Switched', `Display clock set to ${state.useLocalTime ? 'Your Local Time' : 'Server Time (PST)'}.`, 'blurple');
+        }
+
+        function toggleRulesAck() {
+            const user = getCurrentUser();
+            const idx = state.rulesAckedBy.indexOf(user.name);
+            if (idx === -1) {
+                state.rulesAckedBy.push(user.name);
+                addLog('system', `✅ ${user.name} acknowledged the Map Queue Rules.`);
+                showToast('Rules Acknowledged', `${user.name} verified for all map queue channels.`, 'green');
+            } else {
+                state.rulesAckedBy.splice(idx, 1);
+                showToast('Acknowledgment Cleared', `Removed rule acknowledgment for ${user.name}.`, 'yellow');
+            }
+            renderMapWorkspace();
+        }
+
         function switchUser(userId) {
             state.currentUserId = userId;
             const u = getCurrentUser();
@@ -929,6 +961,20 @@
             if (idx === -1) return;
 
             const [player] = map.queue.splice(idx, 1);
+
+            // If active party is already at capacity, rotate out the slot with least remaining time so Pull #1 always visibly succeeds
+            let rotatedOutName = null;
+            if (map.activeParty.length >= map.capacity) {
+                let minIdx = 0;
+                for (let i = 1; i < map.activeParty.length; i++) {
+                    if (map.activeParty[i].remainingMins < map.activeParty[minIdx].remainingMins) {
+                        minIdx = i;
+                    }
+                }
+                rotatedOutName = map.activeParty[minIdx].name;
+                map.activeParty.splice(minIdx, 1);
+            }
+
             const maxMins = player.tier === 1 ? 480 : 240;
             map.activeParty.push({
                 name: player.name,
@@ -939,8 +985,29 @@
                 maxMins: maxMins,
                 joinedAgo: 'Admin Pulled'
             });
-            addLog('system', `🛡️ Admin Moonboi pulled ${player.name} into ${map.name} (${map.activeParty.length}/${map.capacity}).`);
-            showToast('Admin Pull Executed', `${player.name} added to ${map.name}.`, 'blurple');
+
+            if (rotatedOutName) {
+                addLog('rotate', `🛡️ Admin ${getCurrentUser().name} rotated out ${rotatedOutName} (lowest timer) and pulled ${player.name} into ${map.name}.`);
+                showToast('Admin Pull & Auto-Rotate', `Rotated out ${rotatedOutName} → Pulled ${player.name} into ${map.name}!`, 'blurple');
+            } else {
+                addLog('system', `🛡️ Admin ${getCurrentUser().name} pulled ${player.name} into ${map.name} (${map.activeParty.length}/${map.capacity}).`);
+                showToast('Admin Pull Executed', `${player.name} added to ${map.name}.`, 'blurple');
+            }
+            renderAll();
+        }
+
+        function adminBoostQueue(mapId, playerName) {
+            const map = state.maps[mapId];
+            const idx = map.queue.findIndex(q => q.name === playerName);
+            if (idx <= 0) return;
+
+            const [entry] = map.queue.splice(idx, 1);
+            entry.tier = 1;
+            entry.waitedMins += 9999;
+            map.queue.unshift(entry);
+
+            addLog('system', `⚡ Admin ${getCurrentUser().name} boosted ${playerName} to #1 priority in ${map.channelTag}.`);
+            showToast('Priority Boosted', `${playerName} moved to #1 in ${map.channelTag}.`, 'blurple');
             renderAll();
         }
 
@@ -1250,8 +1317,8 @@
                                         </div>
 
                                         ${canLeave ? `
-                                            <button onclick="leaveActiveParty('${map.id}', '${member.name}')" title="Finish session & pass spot to queue" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 text-[11px] font-semibold transition">
-                                                ${member.name === user.name ? 'Finish / Leave' : 'Rotate Out'}
+                                            <button onclick="leaveActiveParty('${map.id}', '${member.name.replace(/'/g, "\\'")}')" title="Finish session & pass spot to queue" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 text-[11px] font-semibold transition">
+                                                ${member.name === user.name ? 'Finish Grind' : 'Force Rotate ×'}
                                             </button>
                                         ` : ''}
                                     </div>
@@ -1295,8 +1362,8 @@
                             ` : ''}
 
                             ${user.isAdmin && map.queue.length > 0 ? `
-                                <button onclick="adminForcePull('${map.id}', '${map.queue[0].name}')" class="px-3.5 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
-                                    <i class="fa-solid fa-bolt"></i> Pull #1
+                                <button onclick="adminForcePull('${map.id}', '${map.queue[0].name.replace(/'/g, "\\'")}')" class="px-3.5 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bolt"></i> Pull #1 into Party
                                 </button>
                             ` : ''}
                         </div>
@@ -1335,22 +1402,22 @@
                                                         <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-discord-card text-discord-muted border border-discord-border">
                                                             Tier ${entry.tier}
                                                         </span>
-                                                        ${entry.status === 'afk' ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⏸ AFK (Held)</span>' : ''}
-                                                    </div>
-                                                    <div class="text-[11px] text-discord-subtle mt-0.5">
-                                                        Queued ${formatDuration(entry.waitedMins)} ago • ${entry.role}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div class="flex items-center gap-3 ml-auto">
-                                                <div class="text-right">
+                                            <div class="flex items-center gap-2 ml-auto">
+                                                <div class="text-right mr-1">
                                                     <div class="text-[10px] uppercase tracking-wider text-discord-subtle">Est. Entry</div>
                                                     <div class="text-xs font-mono font-semibold text-emerald-400">~${estWait}</div>
                                                 </div>
                                                 ${user.isAdmin ? `
-                                                    <button onclick="adminForcePull('${map.id}', '${entry.name}')" title="Admin Force Pull" class="px-2.5 py-1.5 rounded-lg bg-discord-blurple/20 hover:bg-discord-blurple text-discord-blurple hover:text-white text-xs font-semibold transition">
+                                                    ${idx > 0 ? `
+                                                        <button onclick="adminBoostQueue('${map.id}', '${entry.name.replace(/'/g, "\\'")}')" title="Boost to #1 Priority" class="px-2 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 text-xs font-semibold transition">
+                                                            <i class="fa-solid fa-arrow-up"></i>
+                                                        </button>
+                                                    ` : ''}
+                                                    <button onclick="adminForcePull('${map.id}', '${entry.name.replace(/'/g, "\\'")}')" title="Admin Force Pull into Party" class="px-2.5 py-1.5 rounded-lg bg-discord-blurple/20 hover:bg-discord-blurple text-discord-blurple hover:text-white text-xs font-semibold transition">
                                                         Pull
+                                                    </button>
+                                                    <button onclick="leaveQueue('${map.id}', '${entry.name.replace(/'/g, "\\'")}')" title="Remove from Queue" class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-bold transition">
+                                                        ×
                                                     </button>
                                                 ` : ''}
                                             </div>
@@ -1607,9 +1674,13 @@
         }
 
         function renderRulesView() {
+            const user = getCurrentUser();
+            const isAcked = state.rulesAckedBy.includes(user.name);
+            const totalAckCount = state.baseRulesAckCount + Math.max(0, state.rulesAckedBy.length - 4);
+
             return `
                 <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-5 sm:p-6 space-y-5 shadow-md animate-slide-in">
-                    <div class="flex items-center justify-between border-b border-discord-border pb-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-discord-border pb-4">
                         <div class="flex items-center gap-3">
                             <span class="text-2xl">📜</span>
                             <div>
@@ -1617,9 +1688,15 @@
                                 <p class="text-xs text-discord-muted">Synced automatically between Discord Bot & Web Dashboard</p>
                             </div>
                         </div>
-                        <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
-                            ✅ 147 Members Acknowledged
-                        </span>
+                        <button onclick="toggleRulesAck()" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 ${
+                            isAcked
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                                : 'bg-discord-blurple hover:bg-discord-blurpleHover text-white border-discord-blurple shadow-md'
+                        }">
+                            <span>${isAcked ? '✅' : '☑️'}</span>
+                            <span>${isAcked ? 'Rules Acknowledged' : 'Acknowledge Rules'}</span>
+                            <span class="font-mono px-1.5 py-0.5 rounded bg-black/25">${totalAckCount}</span>
+                        </button>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -1701,7 +1778,35 @@
         // ==========================================
         // 6. INITIALIZATION & LIVE TICKER
         // ==========================================
-        window.addEventListener('DOMContentLoaded', () => {
+        // 6. GLOBAL SCOPE EXPORTS & INITIALIZATION
+        // ==========================================
+        Object.assign(window, {
+            selectTab,
+            toggleTimezone,
+            toggleRulesAck,
+            toggleModal,
+            switchUser,
+            actAsRosterMember,
+            setRosterSearch,
+            setRosterGuildFilter,
+            setRosterRoleFilter,
+            toggleAddMemberForm,
+            handleAddRosterMember,
+            updateRosterMemberRole,
+            updateRosterMemberNotes,
+            joinQueue,
+            leaveQueue,
+            toggleAfk,
+            leaveActiveParty,
+            acceptPing,
+            passPing,
+            adminForcePull,
+            adminBoostQueue,
+            fastForwardTime,
+            handleSlashCommand
+        });
+
+        function initApp() {
             renderAll();
             updateClock();
 
@@ -1717,7 +1822,13 @@
                     }
                 }
             }, 1000);
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
     </script>
 </body>
 </html>
