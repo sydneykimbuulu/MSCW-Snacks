@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MesoWatch · MapleStory Classic Price Tracker</title>
+  <link rel="stylesheet" href="https://meso.watch/css/style.css?v=market220">
+  <link rel="stylesheet" href="https://meso.watch/css/logo.css?v=market220">
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div>
+  </div>
+
+  <aside class="megaphone" aria-label="Recent sales ticker">
+    <span class="mega-label">📢 Super Megaphone</span>
+    <div class="mega-track">
+      <div id="ticker" class="mega-inner">
+        <span>wienersnacks : Sold Red Baron for 80K mesos!</span> &nbsp;&bull;&nbsp;
+        <span>Gringotts : Sold Purple Moonlight for 28K mesos!</span> &nbsp;&bull;&nbsp;
+        <span>daws : Sold Orange Cat Beanie for 130K mesos!</span>
+      </div>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1 class="logo">MesoWatch</h1>
+      <p class="tag">Buy low, scroll high.</p>
+    </div>
+    <span class="fresh-chip fresh" title="Last updated">Just now</span>
+  </header>
+
+  <main class="layout">
+    <section class="window market" id="market">
+      <div class="window-title">
+        <h2>Free Market Prices</h2>
+        <span class="title-right"><span class="data-badge real">Windia · MOCK DATA INSTANCE</span></span>
+      </div>
+      <div class="window-body">
+        <div class="table-wrap">
+          <table class="price-table real">
+            <thead>
+              <tr>
+                <th class="star-col">★</th>
+                <th class="item-th">Item</th>
+                <th class="num">Typical range</th>
+                <th class="from-cell">Source</th>
+                <th class="spark-col">Trend</th>
+                <th class="num center">Sales</th>
+                <th class="num">Volume</th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <!-- Populated by inline script below -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Sample items matching the application structure
+    const sampleItems = [
+      { name: "Blue Cap", category: "Cash Shop", price: "20K – 21K", sales: 395, volume: "3.34M" },
+      { name: "Lined Hip-Hop Pants", category: "Cash Shop", price: "19.9K – 20K", sales: 395, volume: "2.76M" },
+      { name: "Angel Halo", category: "Cash Shop", price: "111K – 144K", sales: 392, volume: "14M" },
+      { name: "Patissier Hat", category: "Cash Shop", price: "17K – 19K", sales: 390, volume: "2.44M" },
+      { name: "Cat Suit", category: "Cash Shop", price: "15.5K – 20K", sales: 384, volume: "2.43M" },
+      { name: "Adamantium Ore", category: "Etc", price: "165 – 200", sales: 373, volume: "81.4K" }
+    ];
+
+    const tbody = document.getElementById('rows');
+    sampleItems.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>☆</td>
+        <td><strong>${item.name}</strong><br><small style="color:#888">${item.category}</small></td>
+        <td class="num">🟡 ${item.price}</td>
+        <td class="from-cell">📦 VOD</td>
+        <td>📈</td>
+        <td class="num center">${item.sales}</td>
+        <td class="num">🟡 ${item.volume}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  </script>
+</body>
+</html>
