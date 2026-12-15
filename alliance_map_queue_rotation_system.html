@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Alliance Map Queue & Rotation System</title>
+    <title>Alliance Map Queue & Rotation System — Demo</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -102,12 +102,12 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">Alliance Map Queue</h1>
-                        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-discord-green/15 text-emerald-300 border border-discord-green/30">
-                            <span class="w-1.5 h-1.5 rounded-full bg-discord-green animate-ping"></span>
-                            LIVE SYNC
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+                            LIVE DEMO
                         </span>
                     </div>
-                    <p class="text-xs text-discord-muted hidden sm:block">Multi-Alliance Rotation Tracker • Realm × Kyoukai × Rare × Night</p>
+                    <p class="text-xs text-discord-muted hidden sm:block">Interactive Demo • Multi-Alliance Rotation Tracker • Realm × Kyoukai × Rare × Night</p>
                 </div>
             </div>
 
@@ -273,8 +273,8 @@
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <div>
-                    <h3 class="text-base font-bold text-white">Reset Live Queue & Roster Data?</h3>
-                    <p class="text-xs text-discord-muted">This will restore default maps, timers, and the 61-member roster.</p>
+                    <h3 class="text-base font-bold text-white">Clear All Map Parties & Queues?</h3>
+                    <p class="text-xs text-discord-muted">This will empty all active parties, waitlists, and pings across every map while keeping the 61-member alliance roster intact.</p>
                 </div>
             </div>
             <div class="flex justify-end gap-2 mt-5">
@@ -382,6 +382,7 @@
             { name: 'Desillias', role: 'Party Lead', notes: 'Night Lead', guild: 'Night', permTier: 'alliance_admin' },
             { name: 'apriori', role: 'Member', notes: '', guild: 'Night', permTier: 'member' },
             // Realm Guild (27)
+			{ name: 'Tunas', role: 'Party Lead', notes: 'Realm GM', guild: 'Realm', permTier: 'alliance_admin', isAdmin: true },
             { name: 'Moonboi', role: 'Map Manager', notes: 'Realm Admin', guild: 'Realm', permTier: 'realm_admin', isAdmin: true },
             { name: 'itztangy', role: 'Party Lead', notes: 'Map Host', guild: 'Realm', permTier: 'realm_host' },
             { name: 'Breez', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
@@ -403,12 +404,12 @@
             { name: 'Meipeul', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'Mikaz', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'Mongol', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
-            { name: 'Tunas', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'movement', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'REFiEX', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'stratagem', role: 'War Cert Member', notes: 'Map Host', guild: 'Realm', permTier: 'realm_host' },
             { name: 'tobi', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'trig3r', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' }
+			
         ];
 
         // ==========================================
@@ -505,11 +506,11 @@
                         minLevel: '53+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'Tunas', guild: 'Realm', role: 'Party Lead', priority: true, remainingSeconds: 8712, maxSeconds: 28800, joinedAgo: '5h 34m ago' },
-                            { name: 'movement', guild: 'Realm', role: 'War Cert Member', priority: true, remainingSeconds: 12645, maxSeconds: 28800, joinedAgo: '4h 29m ago' },
-                            { name: 'itztangy', guild: 'Realm', role: 'Party Lead', priority: true, remainingSeconds: 19230, maxSeconds: 28800, joinedAgo: '2h 39m ago' },
-                            { name: 'Shelley', guild: 'Kyoukai', role: 'War Cert Member', priority: false, remainingSeconds: 2895, maxSeconds: 14400, joinedAgo: '3h 11m ago' },
-                            { name: 'Sinsenza', guild: 'Kyoukai', role: 'Party Lead', priority: false, remainingSeconds: 11418, maxSeconds: 28800, joinedAgo: '4h 49m ago' }
+                            { name: 'Tunas', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 20088000, elapsedSeconds: 20088, maxSeconds: 28800, capAlerted: false },
+                            { name: 'movement', guild: 'Realm', role: 'War Cert Member', priority: true, startedAt: now - 16155000, elapsedSeconds: 16155, maxSeconds: 28800, capAlerted: false },
+                            { name: 'itztangy', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 9570000, elapsedSeconds: 9570, maxSeconds: 28800, capAlerted: false },
+                            { name: 'Shelley', guild: 'Kyoukai', role: 'War Cert Member', priority: false, startedAt: now - 11505000, elapsedSeconds: 11505, maxSeconds: 14400, capAlerted: false },
+                            { name: 'Sinsenza', guild: 'Kyoukai', role: 'Party Lead', priority: false, startedAt: now - 17382000, elapsedSeconds: 17382, maxSeconds: 28800, capAlerted: false }
                         ],
                         queue: [
                             { name: 'apriori', guild: 'Night', role: 'Member', tier: 3, queuedAt: now - 40462000, waitedSeconds: 40462, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
@@ -526,10 +527,10 @@
                         minLevel: '70+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'AncientPanda', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingSeconds: 23410, maxSeconds: 28800, joinedAgo: '1h 29m ago' },
-                            { name: 'GeneralJ', guild: 'Realm', role: 'Party Lead', priority: true, remainingSeconds: 5120, maxSeconds: 28800, joinedAgo: '6h 34m ago' },
-                            { name: 'Kenki', guild: 'Rare', role: 'Party Lead', priority: false, remainingSeconds: 7205, maxSeconds: 14400, joinedAgo: '2h 00m ago' },
-                            { name: 'Breez', guild: 'Realm', role: 'War Cert Member', priority: false, remainingSeconds: 10540, maxSeconds: 14400, joinedAgo: '1h 04m ago' }
+                            { name: 'AncientPanda', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 5390000, elapsedSeconds: 5390, maxSeconds: 28800, capAlerted: false },
+                            { name: 'GeneralJ', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 23680000, elapsedSeconds: 23680, maxSeconds: 28800, capAlerted: false },
+                            { name: 'Kenki', guild: 'Rare', role: 'Party Lead', priority: false, startedAt: now - 7195000, elapsedSeconds: 7195, maxSeconds: 14400, capAlerted: false },
+                            { name: 'Breez', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 3860000, elapsedSeconds: 3860, maxSeconds: 14400, capAlerted: false }
                         ],
                         queue: [
                             { name: 'Simo', guild: 'Kyoukai', role: 'Party Lead', tier: 1, queuedAt: now - 1140000, waitedSeconds: 1140, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
@@ -544,11 +545,11 @@
                         minLevel: '85+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'Shaken', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingSeconds: 24615, maxSeconds: 28800, joinedAgo: '1h 09m ago' },
-                            { name: 'UltraSin', guild: 'Kyoukai', role: 'Party Lead', priority: true, remainingSeconds: 15900, maxSeconds: 28800, joinedAgo: '3h 35m ago' },
-                            { name: 'Ceylon', guild: 'Realm', role: 'War Cert Member', priority: false, remainingSeconds: 1945, maxSeconds: 14400, joinedAgo: '3h 27m ago' },
-                            { name: 'Hoox', guild: 'Realm', role: 'War Cert Member', priority: false, remainingSeconds: 9310, maxSeconds: 14400, joinedAgo: '1h 24m ago' },
-                            { name: 'Lightwarden', guild: 'Kyoukai', role: 'War Cert Member', priority: true, remainingSeconds: 18000, maxSeconds: 28800, joinedAgo: '3h 00m ago' }
+                            { name: 'Shaken', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 4185000, elapsedSeconds: 4185, maxSeconds: 28800, capAlerted: false },
+                            { name: 'UltraSin', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 12900000, elapsedSeconds: 12900, maxSeconds: 28800, capAlerted: false },
+                            { name: 'Ceylon', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 12455000, elapsedSeconds: 12455, maxSeconds: 14400, capAlerted: false },
+                            { name: 'Hoox', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 5090000, elapsedSeconds: 5090, maxSeconds: 14400, capAlerted: false },
+                            { name: 'Lightwarden', guild: 'Kyoukai', role: 'War Cert Member', priority: true, startedAt: now - 10800000, elapsedSeconds: 10800, maxSeconds: 28800, capAlerted: false }
                         ],
                         queue: [
                             { name: 'stratagem', guild: 'Realm', role: 'War Cert Member', tier: 2, queuedAt: now - 1860000, waitedSeconds: 1860, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null }
@@ -594,7 +595,14 @@
                 const elapsedSecs = Math.min(43200, Math.max(0, Math.floor((now - (parsed.lastTickTimestamp || now)) / 1000)));
                 Object.values(parsed.maps).forEach(map => {
                     map.activeParty.forEach(p => {
-                        p.remainingSeconds = Math.max(0, (p.remainingSeconds || 0) - elapsedSecs);
+                        if (typeof p.startedAt !== 'number' || Number.isNaN(p.startedAt)) {
+                            const inferredElapsed = typeof p.elapsedSeconds === 'number'
+                                ? p.elapsedSeconds
+                                : Math.max(0, (p.maxSeconds || 14400) - (p.remainingSeconds || 0));
+                            p.startedAt = now - ((inferredElapsed + elapsedSecs) * 1000);
+                        }
+                        p.elapsedSeconds = Math.max(0, Math.floor((now - p.startedAt) / 1000));
+                        p.capAlerted = Boolean(p.capAlerted || p.elapsedSeconds >= (p.maxSeconds || 14400));
                     });
                     map.queue.forEach(q => {
                         if (typeof q.queuedAt !== 'number' || Number.isNaN(q.queuedAt)) {
@@ -642,6 +650,19 @@
                 return Math.max(0, Math.floor((nowMs - entry.queuedAt) / 1000));
             }
             return Math.max(0, Math.floor(entry.waitedSeconds || 0));
+        }
+
+        function getSessionElapsedSeconds(member, nowMs = Date.now()) {
+            if (!member) return 0;
+            if (typeof member.startedAt === 'number' && !Number.isNaN(member.startedAt)) {
+                return Math.max(0, Math.floor((nowMs - member.startedAt) / 1000));
+            }
+            return Math.max(0, Math.floor(member.elapsedSeconds || 0));
+        }
+
+        function getRemainingToCapSeconds(member, nowMs = Date.now()) {
+            const elapsed = getSessionElapsedSeconds(member, nowMs);
+            return Math.max(0, (member.maxSeconds || 14400) - elapsed);
         }
 
         function sortQueue(queue) {
@@ -735,13 +756,20 @@
             for (const map of Object.values(state.maps)) {
                 const inParty = map.activeParty.find(p => p.name.toLowerCase() === playerName.toLowerCase());
                 if (inParty) {
+                    const elapsed = getSessionElapsedSeconds(inParty, nowMs);
+                    const isOverCap = elapsed >= inParty.maxSeconds;
                     return {
                         type: 'party',
                         mapId: map.id,
                         playerName: inParty.name,
-                        remainingSeconds: inParty.remainingSeconds,
-                        label: `Grinding: ${map.channelTag}`,
-                        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                        elapsedSeconds: elapsed,
+                        maxSeconds: inParty.maxSeconds,
+                        startedAt: inParty.startedAt,
+                        isOverCap,
+                        label: isOverCap ? `MAX CAP: ${map.channelTag}` : `Grinding: ${map.channelTag}`,
+                        badgeClass: isOverCap
+                            ? 'bg-rose-500/20 text-rose-300 border-rose-500/50 animate-pulse'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                     };
                 }
                 const qIdx = map.queue.findIndex(q => q.name.toLowerCase() === playerName.toLowerCase());
@@ -931,15 +959,18 @@
                     showToast('Party Full (5/5)', `Rotate someone out first or add ${targetUser.name} to the Waiting Queue.`, 'yellow');
                     return;
                 }
+                const nowMs = Date.now();
                 const maxSecs = targetUser.maxHours * 3600;
                 map.activeParty.push({
                     name: targetUser.name,
                     guild: targetUser.guild,
                     role: targetUser.role,
                     priority: targetUser.priorityTier === 1,
-                    remainingSeconds: maxSecs,
+                    startedAt: nowMs,
+                    elapsedSeconds: 0,
                     maxSeconds: maxSecs,
-                    joinedAgo: isAddingOther ? `Added by ${actor.name}` : 'Just now'
+                    capAlerted: false,
+                    addedBy: isAddingOther ? actor.name : null
                 });
                 const logText = isAddingOther
                     ? `🎙️ ${actor.name} (${perms.meta.title}) added ${targetUser.name} (${targetUser.guild}) directly to ${map.name} Ch.${map.channelNum}.`
@@ -1058,13 +1089,19 @@
             const member = map.activeParty.find(p => p.name.toLowerCase() === playerName.toLowerCase());
             if (!member) return;
 
-            member.remainingSeconds = Math.max(60, member.remainingSeconds + deltaSeconds);
-            if (member.remainingSeconds > member.maxSeconds) {
-                member.maxSeconds = member.remainingSeconds;
+            const nowMs = Date.now();
+            const currentElapsed = getSessionElapsedSeconds(member, nowMs);
+            const newElapsed = Math.max(0, currentElapsed + deltaSeconds);
+            member.startedAt = nowMs - (newElapsed * 1000);
+            member.elapsedSeconds = newElapsed;
+
+            if (newElapsed < member.maxSeconds) {
+                member.capAlerted = false;
             }
+
             const minsLabel = deltaSeconds > 0 ? `+${Math.round(deltaSeconds / 60)}m` : `${Math.round(deltaSeconds / 60)}m`;
-            addLog('system', `⏱️ ${actor.name} (${perms.meta.title}) adjusted ${member.name}'s timer by ${minsLabel} in ${map.channelTag}.`, map.id, actor.name);
-            showToast('Timer Adjusted', `${member.name} remaining time: ${formatHMS(member.remainingSeconds)}.`, 'blurple');
+            addLog('system', `⏱️ ${actor.name} (${perms.meta.title}) adjusted ${member.name}'s session time by ${minsLabel} (${formatHMS(newElapsed)} / ${Math.round(member.maxSeconds / 3600)}h) in ${map.channelTag}.`, map.id, actor.name);
+            showToast('Session Timer Adjusted', `${member.name} elapsed session: ${formatHMS(newElapsed)}.`, 'blurple');
             saveState();
             renderAll();
         }
@@ -1082,8 +1119,10 @@
         function pingQueuedUser(mapId, playerName, triggeredBy = null, silentToast = false) {
             const map = state.maps[mapId];
             if (!map) return;
+
             const actor = getCurrentUser();
             const perms = getPermissions(actor);
+            const sender = triggeredBy || actor.name;
 
             if (!triggeredBy && !perms.canManageMaps) {
                 showToast('Permission Denied', 'Only Realm Admins, Realm Map Hosts, or Alliance Admins can send Bell Pings.', 'red');
@@ -1091,22 +1130,22 @@
             }
 
             const entry = map.queue.find(q => q.name.toLowerCase() === playerName.toLowerCase());
-            if (!entry) return;
+            if (!entry) {
+                showToast('Not In Queue', `${playerName} is no longer in ${map.channelTag}.`, 'yellow');
+                return;
+            }
 
-            const sender = triggeredBy || actor.name;
             const nowMs = Date.now();
-            const durationSecs = 300; // 5 minutes
+            const durationSecs = 300; // 5-minute response window
 
-            // Clear any previous ping flags on other queue items
-            Object.values(state.maps).forEach(m => {
-                m.queue.forEach(q => {
-                    if (q.name.toLowerCase() !== playerName.toLowerCase()) {
-                        q.pingedAt = null;
-                        q.pingExpiresAt = null;
-                        q.pingedBy = null;
-                        if (q.status === 'pinged') q.status = 'waiting';
-                    }
-                });
+            // Clear any previous active ping status in the queue
+            map.queue.forEach(q => {
+                if (q.name.toLowerCase() !== entry.name.toLowerCase() && q.status === 'pinged') {
+                    q.status = 'waiting';
+                    q.pingedAt = null;
+                    q.pingExpiresAt = null;
+                    q.pingedBy = null;
+                }
             });
 
             entry.status = 'pinged';
@@ -1147,21 +1186,22 @@
                 return;
             }
 
-            // If party is full (5/5) because host manually pinged early, rotate out lowest remaining timer
+            // If party is full (5/5) because host manually pinged early, rotate out longest-session member
             let rotatedOut = null;
             if (map.activeParty.length >= map.capacity) {
-                let minIdx = 0;
+                let maxIdx = 0;
                 for (let i = 1; i < map.activeParty.length; i++) {
-                    if (map.activeParty[i].remainingSeconds < map.activeParty[minIdx].remainingSeconds) {
-                        minIdx = i;
+                    if (getSessionElapsedSeconds(map.activeParty[i]) > getSessionElapsedSeconds(map.activeParty[maxIdx])) {
+                        maxIdx = i;
                     }
                 }
-                rotatedOut = map.activeParty[minIdx].name;
-                map.activeParty.splice(minIdx, 1);
+                rotatedOut = map.activeParty[maxIdx].name;
+                map.activeParty.splice(maxIdx, 1);
             }
 
             map.queue = map.queue.filter(q => q.name.toLowerCase() !== player.name.toLowerCase());
 
+            const nowMs = Date.now();
             const cfg = ROLE_CONFIG[player.role] || ROLE_CONFIG['Member'];
             const maxSecs = cfg.maxHours * 3600;
             map.activeParty.push({
@@ -1169,9 +1209,10 @@
                 guild: player.guild,
                 role: player.role,
                 priority: cfg.tier === 1,
-                remainingSeconds: maxSecs,
+                startedAt: nowMs,
+                elapsedSeconds: 0,
                 maxSeconds: maxSecs,
-                joinedAgo: 'Just now'
+                capAlerted: false
             });
 
             const acceptedByOther = actor.name.toLowerCase() !== player.name.toLowerCase();
@@ -1237,16 +1278,17 @@
 
             let rotatedOutName = null;
             if (map.activeParty.length >= map.capacity) {
-                let minIdx = 0;
+                let maxIdx = 0;
                 for (let i = 1; i < map.activeParty.length; i++) {
-                    if (map.activeParty[i].remainingSeconds < map.activeParty[minIdx].remainingSeconds) {
-                        minIdx = i;
+                    if (getSessionElapsedSeconds(map.activeParty[i]) > getSessionElapsedSeconds(map.activeParty[maxIdx])) {
+                        maxIdx = i;
                     }
                 }
-                rotatedOutName = map.activeParty[minIdx].name;
-                map.activeParty.splice(minIdx, 1);
+                rotatedOutName = map.activeParty[maxIdx].name;
+                map.activeParty.splice(maxIdx, 1);
             }
 
+            const nowMs = Date.now();
             const cfg = ROLE_CONFIG[player.role] || ROLE_CONFIG['Member'];
             const maxSecs = cfg.maxHours * 3600;
             map.activeParty.push({
@@ -1254,9 +1296,11 @@
                 guild: player.guild,
                 role: player.role,
                 priority: cfg.tier === 1,
-                remainingSeconds: maxSecs,
+                startedAt: nowMs,
+                elapsedSeconds: 0,
                 maxSeconds: maxSecs,
-                joinedAgo: `Pulled by ${actor.name}`
+                capAlerted: false,
+                addedBy: actor.name
             });
 
             if (rotatedOutName) {
@@ -1397,9 +1441,8 @@
                     if (p.name.toLowerCase() === playerName.toLowerCase()) {
                         p.role = newRole;
                         p.priority = cfg.tier === 1;
-                        const newMaxSecs = cfg.maxHours * 3600;
-                        p.maxSeconds = newMaxSecs;
-                        p.remainingSeconds = Math.min(p.remainingSeconds, newMaxSecs);
+                        p.maxSeconds = cfg.maxHours * 3600;
+                        p.capAlerted = getSessionElapsedSeconds(p) >= p.maxSeconds;
                     }
                 });
             });
@@ -1488,7 +1531,30 @@
 
         function confirmResetData() {
             localStorage.removeItem(STORAGE_KEY);
-            state = buildDefaultState();
+            localStorage.removeItem('alliance_map_queue_v2');
+            const freshState = buildDefaultState();
+            freshState.currentUserId = state.currentUserId || freshState.currentUserId;
+            freshState.activeTab = state.activeTab || 'dsg3';
+            freshState.useUTC = state.useUTC;
+            freshState.soundEnabled = state.soundEnabled;
+            freshState.activePing = null;
+
+            Object.values(freshState.maps).forEach(map => {
+                map.activeParty = [];
+                map.queue = [];
+            });
+
+            state = freshState;
+            state.activityLog = [
+                {
+                    time: getFormattedClock(false),
+                    mapId: state.activeTab === 'roster' || state.activeTab === 'rules' ? 'dsg3' : state.activeTab,
+                    actor: getCurrentUser().name,
+                    type: 'system',
+                    text: `🧹 ${getCurrentUser().name} cleared all map parties and queues for a fresh rotation.`
+                }
+            ];
+
             saveState();
             const modal = document.getElementById('reset-modal');
             if (modal) {
@@ -1496,7 +1562,7 @@
                 modal.classList.remove('flex');
             }
             renderAll();
-            showToast('State Reset', 'Restored default maps, live timers, and 61-member alliance roster.', 'blurple');
+            showToast('Queues & Parties Cleared', 'All map slots and waitlists are now empty and ready for fresh sign-ups.', 'blurple');
         }
 
         function handleSlashCommand(rawCmd) {
@@ -1528,15 +1594,19 @@
             // 1. Update live header clock
             updateClock();
 
-            // 2. Tick all active party countdowns & queue wait times
+            // 2. Tick all active party count-up session timers & trigger Max Cap alerts
             Object.values(state.maps).forEach(map => {
-                const expiredPlayers = [];
                 map.activeParty.forEach(p => {
-                    if (p.remainingSeconds > 0) {
-                        p.remainingSeconds -= 1;
-                    }
-                    if (p.remainingSeconds <= 0) {
-                        expiredPlayers.push(p.name);
+                    const elapsed = getSessionElapsedSeconds(p, nowMs);
+                    p.elapsedSeconds = elapsed;
+
+                    if (elapsed >= p.maxSeconds && !p.capAlerted) {
+                        p.capAlerted = true;
+                        const capHrs = Math.round(p.maxSeconds / 3600);
+                        playBellChime();
+                        addLog('ping', `🚨 MAX CAP REACHED: ${p.name} (${p.guild}) hit their ${capHrs}h session cap in ${map.name} (${map.channelTag})! Ready for rotation.`, map.id, 'Queue Bot');
+                        showToast(`🚨 Max Cap Reached (${capHrs}h)`, `${p.name} reached their ${capHrs}h session cap in ${map.name}.`, 'red');
+                        needsFullRender = true;
                     }
                 });
 
@@ -1550,17 +1620,6 @@
                         needsFullRender = true;
                     }
                 });
-
-                if (expiredPlayers.length > 0) {
-                    map.activeParty = map.activeParty.filter(p => p.remainingSeconds > 0);
-                    expiredPlayers.forEach(name => {
-                        addLog('rotate', `⏰ ${name}'s rotation timer reached 00:00:00 in ${map.name}. Spot opened!`, map.id, 'Queue Bot');
-                    });
-                    if (!state.activePing) {
-                        triggerNextPing(map.id, 'Queue Bot');
-                    }
-                    needsFullRender = true;
-                }
             });
 
             // 3. Tick active 5-minute handoff ping countdown
@@ -1594,10 +1653,16 @@
                 const map = state.maps[mapId];
                 const member = map?.activeParty.find(p => p.name === playerName);
                 if (member) {
-                    el.textContent = formatHMS(member.remainingSeconds);
-                    if (member.remainingSeconds <= 3600) {
+                    const elapsed = getSessionElapsedSeconds(member, nowMs);
+                    const remaining = member.maxSeconds - elapsed;
+                    el.textContent = formatHMS(elapsed);
+
+                    if (elapsed >= member.maxSeconds) {
+                        el.classList.add('text-rose-300', 'font-extrabold');
+                        el.classList.remove('text-amber-300', 'text-discord-text');
+                    } else if (remaining <= 3600) {
                         el.classList.add('text-amber-300', 'font-bold');
-                        el.classList.remove('text-discord-text');
+                        el.classList.remove('text-discord-text', 'text-rose-300');
                     }
                 }
             });
@@ -1608,8 +1673,16 @@
                 const map = state.maps[mapId];
                 const member = map?.activeParty.find(p => p.name === playerName);
                 if (member) {
-                    const pct = Math.max(2, Math.min(100, Math.round((member.remainingSeconds / member.maxSeconds) * 100)));
+                    const elapsed = getSessionElapsedSeconds(member, nowMs);
+                    const pct = Math.max(2, Math.min(100, Math.round((elapsed / member.maxSeconds) * 100)));
                     el.style.width = `${pct}%`;
+                    if (elapsed >= member.maxSeconds) {
+                        el.classList.remove('bg-discord-green', 'bg-amber-400');
+                        el.classList.add('bg-rose-500');
+                    } else if ((member.maxSeconds - elapsed) <= 3600) {
+                        el.classList.remove('bg-discord-green', 'bg-rose-500');
+                        el.classList.add('bg-amber-400');
+                    }
                 }
             });
 
@@ -1670,10 +1743,10 @@
                 const idx = parseInt(el.getAttribute('data-est-entry'), 10);
                 const map = state.maps[mapId];
                 if (map && map.activeParty.length > 0) {
-                    const sorted = [...map.activeParty].sort((a, b) => a.remainingSeconds - b.remainingSeconds);
+                    const sorted = [...map.activeParty].sort((a, b) => getRemainingToCapSeconds(a, nowMs) - getRemainingToCapSeconds(b, nowMs));
                     const ref = sorted[idx % sorted.length];
-                    const totalEst = ref.remainingSeconds + Math.floor(idx / sorted.length) * 14400;
-                    el.textContent = `~${formatHMS(totalEst)}`;
+                    const totalEst = getRemainingToCapSeconds(ref, nowMs) + Math.floor(idx / sorted.length) * 14400;
+                    el.textContent = totalEst === 0 ? 'Cap Reached!' : `~${formatHMS(totalEst)}`;
                 }
             });
 
@@ -1968,8 +2041,9 @@
             const realmCount = map.activeParty.filter(p => p.guild === 'Realm').length;
             const kyoukaiCount = map.activeParty.filter(p => p.guild === 'Kyoukai').length;
             const otherCount = map.activeParty.length - realmCount - kyoukaiCount;
-            const sortedTimers = [...map.activeParty].sort((a, b) => a.remainingSeconds - b.remainingSeconds);
             const nowMs = Date.now();
+            const sortedTimers = [...map.activeParty].sort((a, b) => getRemainingToCapSeconds(a, nowMs) - getRemainingToCapSeconds(b, nowMs));
+            const overCapMembers = map.activeParty.filter(p => getSessionElapsedSeconds(p, nowMs) >= p.maxSeconds);
             const queueWaits = map.queue.map(q => getQueueElapsedSeconds(q, nowMs));
             const avgWaitSecs = queueWaits.length > 0 ? Math.round(queueWaits.reduce((sum, w) => sum + w, 0) / queueWaits.length) : 0;
             const longestWaitSecs = queueWaits.length > 0 ? Math.max(...queueWaits) : 0;
@@ -2024,6 +2098,22 @@
 
                     <!-- Active Slots List -->
                     <div class="p-4 sm:p-5 space-y-2.5">
+                        ${overCapMembers.length > 0 ? `
+                            <div class="bg-rose-500/15 border border-rose-500/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 animate-slide-in">
+                                <div class="flex items-center gap-2 text-xs text-rose-200">
+                                    <span class="text-base">🚨</span>
+                                    <span>
+                                        <strong>Max Cap Alert:</strong> ${overCapMembers.map(m => `${escapeHtml(m.name)} (${Math.round(m.maxSeconds / 3600)}h)`).join(', ')} reached session cap and ${overCapMembers.length === 1 ? 'is' : 'are'} due for rotation!
+                                    </span>
+                                </div>
+                                ${perms.canManageMaps && map.queue.length > 0 ? `
+                                    <button data-action="admin-pull" data-map="${map.id}" data-player="${escapeHtml(map.queue[0].name)}" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold transition cursor-pointer">
+                                        Rotate & Pull #1 (${escapeHtml(map.queue[0].name)})
+                                    </button>
+                                ` : ''}
+                            </div>
+                        ` : ''}
+
                         ${map.activeParty.length === 0 ? `
                             <div class="text-center py-6 bg-discord-bg/50 rounded-xl border border-dashed border-discord-border">
                                 <p class="text-sm font-semibold text-discord-muted">No active party members in Ch. ${map.channelNum}.</p>
@@ -2031,13 +2121,24 @@
                             </div>
                         ` : map.activeParty.map((member, idx) => {
                             const g = GUILDS[member.guild] || GUILDS.Realm;
-                            const pct = Math.max(2, Math.min(100, Math.round((member.remainingSeconds / member.maxSeconds) * 100)));
-                            const isUrgent = member.remainingSeconds <= 3600;
+                            const elapsedSecs = getSessionElapsedSeconds(member, nowMs);
+                            const remainingToCap = member.maxSeconds - elapsedSecs;
+                            const isOverCap = elapsedSecs >= member.maxSeconds;
+                            const isApproachingCap = !isOverCap && remainingToCap <= 3600;
+                            const pct = Math.max(2, Math.min(100, Math.round((elapsedSecs / member.maxSeconds) * 100)));
+                            const capHours = Math.round(member.maxSeconds / 3600);
+                            const startedFormatted = formatJoinedTimestamp(member.startedAt);
                             const isSelf = member.name.toLowerCase() === user.name.toLowerCase();
                             const canRemove = isSelf || perms.canManageMaps;
 
                             return `
-                                <div class="bg-discord-card/90 hover:bg-discord-hover/70 border border-discord-border/80 rounded-xl p-3 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="border rounded-xl p-3 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                    isOverCap
+                                        ? 'bg-rose-500/15 border-rose-500/60 shadow-md'
+                                        : isApproachingCap
+                                            ? 'bg-amber-500/10 border-amber-500/40'
+                                            : 'bg-discord-card/90 hover:bg-discord-hover/70 border-discord-border/80'
+                                }">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <div class="w-7 h-7 rounded-lg bg-discord-bg border border-discord-border flex items-center justify-center font-mono text-xs font-bold text-discord-muted shrink-0">
                                             ${idx + 1}
@@ -2048,29 +2149,45 @@
                                                 <span class="font-bold text-sm text-white truncate">${escapeHtml(member.name)}</span>
                                                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${g.color}">${escapeHtml(member.guild)}</span>
                                                 <span class="text-[11px] text-discord-subtle hidden md:inline">• ${escapeHtml(member.role)}</span>
+                                                ${isOverCap ? `
+                                                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/60 animate-pulse">
+                                                        🚨 MAX CAP (${capHours}h)
+                                                    </span>
+                                                ` : isApproachingCap ? `
+                                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                                                        ⚠️ Near Cap
+                                                    </span>
+                                                ` : ''}
                                             </div>
-                                            <div class="text-[11px] text-discord-subtle mt-0.5">
-                                                Entered ${escapeHtml(member.joinedAgo)} • Max Cap: ${Math.round(member.maxSeconds / 3600)}h
+                                            <div class="text-[11px] text-discord-subtle mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                                <i class="fa-regular fa-clock text-[10px] text-discord-muted"></i>
+                                                <span>Started: <strong class="text-discord-muted font-medium">${escapeHtml(startedFormatted)}</strong></span>
+                                                <span>•</span>
+                                                <span>Max Cap: <strong class="text-discord-text">${capHours}h</strong></span>
+                                                ${member.addedBy ? `<span>• Added by ${escapeHtml(member.addedBy)}</span>` : ''}
                                             </div>
                                         </div>
                                     </div>
 
-                                    <!-- Live Ticking HH:MM:SS Countdown & Controls -->
+                                    <!-- Live Ticking HH:MM:SS Count-Up Session Timer & Controls -->
                                     <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                        <div class="w-32 sm:w-36">
+                                        <div class="w-36 sm:w-40">
                                             <div class="flex justify-between text-[11px] font-mono mb-1">
-                                                <span class="text-discord-subtle">Rotates in</span>
-                                                <span data-map-id="${map.id}" data-party-timer="${escapeHtml(member.name)}" class="${isUrgent ? 'text-amber-300 font-bold' : 'text-discord-text'}">${formatHMS(member.remainingSeconds)}</span>
+                                                <span class="text-discord-subtle">Session</span>
+                                                <span>
+                                                    <span data-map-id="${map.id}" data-party-timer="${escapeHtml(member.name)}" class="${isOverCap ? 'text-rose-300 font-extrabold' : isApproachingCap ? 'text-amber-300 font-bold' : 'text-discord-text'}">${formatHMS(elapsedSecs)}</span>
+                                                    <span class="text-discord-subtle text-[10px]"> / ${capHours}h</span>
+                                                </span>
                                             </div>
                                             <div class="w-full h-1.5 bg-discord-bg rounded-full overflow-hidden">
-                                                <div data-map-id="${map.id}" data-party-bar="${escapeHtml(member.name)}" class="h-full rounded-full transition-all duration-500 ${isUrgent ? 'bg-amber-400' : 'bg-discord-green'}" style="width: ${pct}%"></div>
+                                                <div data-map-id="${map.id}" data-party-bar="${escapeHtml(member.name)}" class="h-full rounded-full transition-all duration-500 ${isOverCap ? 'bg-rose-500' : isApproachingCap ? 'bg-amber-400' : 'bg-discord-green'}" style="width: ${pct}%"></div>
                                             </div>
                                         </div>
 
                                         ${perms.canAdjustTimers ? `
                                             <div class="flex items-center gap-1">
-                                                <button data-action="adjust-timer" data-map="${map.id}" data-player="${escapeHtml(member.name)}" data-delta="-3600" title="Host/Admin: Subtract 1 hour" class="px-1.5 py-1 rounded bg-discord-bg hover:bg-discord-hover text-discord-muted hover:text-white border border-discord-border text-[10px] font-mono cursor-pointer">-1h</button>
-                                                <button data-action="adjust-timer" data-map="${map.id}" data-player="${escapeHtml(member.name)}" data-delta="3600" title="Host/Admin: Add 1 hour" class="px-1.5 py-1 rounded bg-discord-bg hover:bg-discord-hover text-discord-muted hover:text-white border border-discord-border text-[10px] font-mono cursor-pointer">+1h</button>
+                                                <button data-action="adjust-timer" data-map="${map.id}" data-player="${escapeHtml(member.name)}" data-delta="-3600" title="Host/Admin: Subtract 1 hour from session" class="px-1.5 py-1 rounded bg-discord-bg hover:bg-discord-hover text-discord-muted hover:text-white border border-discord-border text-[10px] font-mono cursor-pointer">-1h</button>
+                                                <button data-action="adjust-timer" data-map="${map.id}" data-player="${escapeHtml(member.name)}" data-delta="3600" title="Host/Admin: Add 1 hour to session" class="px-1.5 py-1 rounded bg-discord-bg hover:bg-discord-hover text-discord-muted hover:text-white border border-discord-border text-[10px] font-mono cursor-pointer">+1h</button>
                                             </div>
                                         ` : ''}
 
@@ -2180,7 +2297,7 @@
                                 ${map.queue.map((entry, idx) => {
                                     const g = GUILDS[entry.guild] || GUILDS.Realm;
                                     const estTimer = sortedTimers.length > 0 ? sortedTimers[idx % sortedTimers.length] : null;
-                                    const estSeconds = estTimer ? estTimer.remainingSeconds + Math.floor(idx / sortedTimers.length) * 14400 : 0;
+                                    const estSeconds = estTimer ? getRemainingToCapSeconds(estTimer, nowMs) + Math.floor(idx / sortedTimers.length) * 14400 : 0;
                                     const isMe = entry.name.toLowerCase() === user.name.toLowerCase();
                                     const elapsedWait = getQueueElapsedSeconds(entry, nowMs);
                                     const joinedFormatted = formatJoinedTimestamp(entry.queuedAt);
@@ -2236,7 +2353,7 @@
                                                 <!-- Estimated Entry Countdown -->
                                                 <div class="text-right bg-discord-card/80 px-2.5 py-1.5 rounded-lg border border-discord-border/70">
                                                     <div class="text-[10px] uppercase tracking-wider text-discord-subtle">Est. Entry</div>
-                                                    <div data-map-id="${map.id}" data-est-entry="${idx}" class="text-xs font-mono font-bold text-emerald-400">~${formatHMS(estSeconds)}</div>
+                                                    <div data-map-id="${map.id}" data-est-entry="${idx}" class="text-xs font-mono font-bold text-emerald-400">${estSeconds === 0 ? 'Cap Reached!' : `~${formatHMS(estSeconds)}`}</div>
                                                 </div>
 
                                                 ${perms.canManageMaps ? `
@@ -2514,7 +2631,8 @@
 
                                 let liveDetailHtml = `<div class="text-[10px] font-mono text-discord-subtle mt-0.5">${escapeHtml(liveStatus.detail || '')}</div>`;
                                 if (liveStatus.type === 'party') {
-                                    liveDetailHtml = `<div class="text-[10px] font-mono text-emerald-300 mt-0.5"><span data-map-id="${liveStatus.mapId}" data-party-timer="${escapeHtml(liveStatus.playerName)}">${formatHMS(liveStatus.remainingSeconds)}</span> left</div>`;
+                                    const capHrs = Math.round((liveStatus.maxSeconds || 14400) / 3600);
+                                    liveDetailHtml = `<div class="text-[10px] font-mono ${liveStatus.isOverCap ? 'text-rose-300 font-bold' : 'text-emerald-300'} mt-0.5">Session: <span data-map-id="${liveStatus.mapId}" data-party-timer="${escapeHtml(liveStatus.playerName)}">${formatHMS(liveStatus.elapsedSeconds)}</span> / ${capHrs}h</div>`;
                                 } else if (liveStatus.type === 'queue') {
                                     liveDetailHtml = `<div class="mt-1"><span data-queue-wait="${liveStatus.mapId}-${escapeHtml(liveStatus.playerName)}" data-map-id="${liveStatus.mapId}" data-player-name="${escapeHtml(liveStatus.playerName)}" data-wait-format="roster" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-semibold">${liveStatus.isAfk ? `AFK Paused (${formatHMS(liveStatus.waitedSeconds)})` : `Waiting: ${formatHMS(liveStatus.waitedSeconds)}`}</span></div>`;
                                 }
