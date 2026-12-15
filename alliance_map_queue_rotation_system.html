@@ -95,7 +95,7 @@
                         <h1 class="font-bold text-sm sm:text-base md:text-lg tracking-tight text-white truncate">Alliance Map Queue</h1>
                         <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            SYNCED
+                            LIVE SYNC
                         </span>
                     </div>
                     <p class="text-[11px] text-discord-muted hidden md:block truncate">Multi-Alliance Map Rotation & Priority Queue Tracker</p>
@@ -281,7 +281,7 @@
                     </div>
                 </div>
                 <form id="slash-form" class="flex gap-1.5">
-                    <input id="slash-input" type="text" placeholder="Type /join or /afk..." class="flex-1 bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
+                    <input id="slash-input" type="text" placeholder="Type /join or /leave..." class="flex-1 bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
                     <button type="submit" class="px-3 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold cursor-pointer">
                         Send
                     </button>
@@ -572,6 +572,29 @@
             { name: 'apriori', role: 'Member', notes: '', guild: 'Night', permTier: 'member' }
         ];
 
+        function normalizeMaps(mapsObj) {
+            const clean = {};
+            if (!mapsObj || typeof mapsObj !== 'object') return clean;
+            for (const [key, m] of Object.entries(mapsObj)) {
+                if (!m || typeof m !== 'object') continue;
+                clean[key] = {
+                    id: m.id || key,
+                    name: m.name || key,
+                    channelTag: m.channelTag || `#${key}-queue`,
+                    channelNum: Number(m.channelNum) || 1,
+                    minLevel: m.minLevel || '50+',
+                    capacity: Math.max(1, Number(m.capacity) || 5),
+                    mapManager: m.mapManager || null,
+                    mapManagerNote: typeof m.mapManagerNote === 'string' ? m.mapManagerNote : '',
+                    partyLead: m.partyLead || null,
+                    partyLeadNote: typeof m.partyLeadNote === 'string' ? m.partyLeadNote : '',
+                    activeParty: Array.isArray(m.activeParty) ? m.activeParty : [],
+                    queue: Array.isArray(m.queue) ? m.queue : []
+                };
+            }
+            return clean;
+        }
+
         function getPermissions(user) {
             const tier = user?.permTier || (user?.isAdmin ? 'realm_admin' : 'member');
             const isRealmAdmin = tier === 'realm_admin';
@@ -680,14 +703,29 @@
         }
 
         function loadState() {
+            const defaults = buildDefaultState();
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return buildDefaultState();
+                if (!raw) return defaults;
                 const parsed = JSON.parse(raw);
-                if (!parsed || !parsed.maps || !Array.isArray(parsed.roster)) return buildDefaultState();
-                return Object.assign(buildDefaultState(), parsed);
+                if (!parsed || typeof parsed !== 'object') return defaults;
+                const merged = Object.assign(defaults, parsed);
+                merged.maps = normalizeMaps(parsed.maps);
+                if (!Object.keys(merged.maps).length) {
+                    merged.maps = defaults.maps;
+                }
+                if (!Array.isArray(merged.roster)) {
+                    merged.roster = defaults.roster;
+                }
+                if (!Array.isArray(merged.activityLog)) {
+                    merged.activityLog = defaults.activityLog;
+                }
+                if (!Array.isArray(merged.rulesAckedBy)) {
+                    merged.rulesAckedBy = defaults.rulesAckedBy;
+                }
+                return merged;
             } catch (e) {
-                return buildDefaultState();
+                return defaults;
             }
         }
 
@@ -729,6 +767,25 @@
             dbRef.set(payload).catch(() => setSyncBadge('LOCAL ONLY', false));
         }
 
+        function applyIncomingState(incoming) {
+            if (!incoming || typeof incoming !== 'object') return;
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+            isApplyingRemoteState = true;
+            SHARED_KEYS.forEach(k => {
+                if (incoming[k] !== undefined) {
+                    state[k] = k === 'maps' ? normalizeMaps(incoming[k]) : incoming[k];
+                }
+            });
+            if (!Object.keys(state.maps || {}).length) {
+                state.maps = buildDefaultState().maps;
+            }
+            saveLocalOnly();
+            renderAll();
+            isApplyingRemoteState = false;
+        }
+
         function initFirebaseSync() {
             try {
                 if (!window.firebase) return;
@@ -748,23 +805,21 @@
                     const remote = snap.val();
                     if (!remote || !remote.maps) return;
                     if (remote._meta && remote._meta.senderId === CLIENT_ID) return;
-
-                    // Do not clobber active typing inside inputs/textareas
-                    const activeTag = document.activeElement?.tagName;
-                    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
-
-                    isApplyingRemoteState = true;
-                    SHARED_KEYS.forEach(k => {
-                        if (remote[k] !== undefined) state[k] = remote[k];
-                    });
-                    saveLocalOnly();
-                    renderAll();
-                    isApplyingRemoteState = false;
+                    setSyncBadge('LIVE SYNC', true);
+                    applyIncomingState(remote);
                 }, () => setSyncBadge('LOCAL ONLY', false));
             } catch (e) {
                 setSyncBadge('LOCAL ONLY', false);
             }
         }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key !== STORAGE_KEY || !e.newValue) return;
+            try {
+                const next = JSON.parse(e.newValue);
+                applyIncomingState(next);
+            } catch (_) {}
+        });
 
         function hasUserSeenHowTo() {
             try {
@@ -1122,16 +1177,18 @@
             addMapBtn.classList.toggle('hidden', !perms.isRealmAdmin);
             addMapBtn.classList.toggle('inline-flex', perms.isRealmAdmin);
 
-            const mapList = Object.values(state.maps);
+            const mapList = Object.values(state.maps || {});
             document.getElementById('map-channel-count').textContent = `${mapList.length} Active Maps`;
             document.getElementById('map-tabs').innerHTML = mapList.map(m => {
                 const active = state.activeTab === m.id;
+                const partyLen = Array.isArray(m.activeParty) ? m.activeParty.length : 0;
+                const cap = Number(m.capacity) || 5;
                 return `
                     <button data-action="select-tab" data-tab="${m.id}" class="shrink-0 lg:w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
                         active ? 'bg-discord-hover text-white font-semibold border border-discord-border' : 'text-discord-muted hover:bg-discord-hover/60 hover:text-white'
                     }">
-                        <span class="text-xs sm:text-sm truncate"># ${escapeHtml(m.channelTag.replace('#', ''))}</span>
-                        <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-discord-bg text-emerald-300">${m.activeParty.length}/${m.capacity}</span>
+                        <span class="text-xs sm:text-sm truncate"># ${escapeHtml(String(m.channelTag || m.id).replace('#', ''))}</span>
+                        <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-discord-bg text-emerald-300">${partyLen}/${cap}</span>
                     </button>
                 `;
             }).join('');
@@ -1181,13 +1238,19 @@
 
         function renderMapView() {
             const container = document.getElementById('view-map');
-            const map = state.maps[state.activeTab] || state.maps.dsg3;
+            const maps = state.maps || {};
+            const map = maps[state.activeTab] || maps.dsg3 || Object.values(maps)[0];
+            if (!map) return;
+
+            const activeParty = Array.isArray(map.activeParty) ? map.activeParty : [];
+            const queue = Array.isArray(map.queue) ? map.queue : [];
+            const cap = Number(map.capacity) || 5;
             const actor = getCurrentUser();
             const perms = getPermissions(actor);
             const nowMs = Date.now();
 
-            const inParty = map.activeParty.some(p => p.name.toLowerCase() === actor.name.toLowerCase());
-            const inQueue = map.queue.some(q => q.name.toLowerCase() === actor.name.toLowerCase());
+            const inParty = activeParty.some(p => p.name.toLowerCase() === actor.name.toLowerCase());
+            const inQueue = queue.some(q => q.name.toLowerCase() === actor.name.toLowerCase());
 
             container.innerHTML = `
                 <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 sm:p-5 shadow-md">
@@ -1197,16 +1260,16 @@
                             <p class="text-xs text-discord-muted mt-0.5">Map Manager: <strong class="text-rose-300">${escapeHtml(map.mapManager || 'None')}</strong> • Party Lead: <strong class="text-amber-300">${escapeHtml(map.partyLead || 'None')}</strong></p>
                         </div>
                         <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                            Party: ${map.activeParty.length} / ${map.capacity}
+                            Party: ${activeParty.length} / ${cap}
                         </span>
                     </div>
 
                     <div class="mt-4 space-y-2.5">
-                        ${map.activeParty.length === 0 ? `
+                        ${activeParty.length === 0 ? `
                             <div class="text-center py-6 bg-discord-bg/60 rounded-xl border border-dashed border-discord-border text-xs text-discord-muted">
                                 No active party members in ${escapeHtml(map.channelTag)}.
                             </div>
-                        ` : map.activeParty.map((m, i) => {
+                        ` : activeParty.map((m, i) => {
                             const elapsed = getSessionElapsedSeconds(m, nowMs);
                             const canRemove = m.name.toLowerCase() === actor.name.toLowerCase() || perms.canManageMaps;
                             return `
@@ -1229,7 +1292,7 @@
 
                 <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 sm:p-5 shadow-md">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-discord-border">
-                        <h3 class="text-base font-extrabold text-white">⏳ Waiting Queue (${map.queue.length})</h3>
+                        <h3 class="text-base font-extrabold text-white">⏳ Waiting Queue (${queue.length})</h3>
                         <div class="flex items-center gap-2">
                             ${!inParty && !inQueue ? `<button data-action="join-queue" data-map="${map.id}" class="px-4 py-2 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold cursor-pointer">+ Join Queue</button>` : ''}
                             ${inQueue ? `<button data-action="leave-queue" data-map="${map.id}" class="px-3.5 py-2 rounded-xl bg-discord-red/20 hover:bg-discord-red text-rose-200 hover:text-white text-xs font-bold cursor-pointer">Leave Queue</button>` : ''}
@@ -1251,9 +1314,9 @@
                     ` : ''}
 
                     <div class="mt-3 space-y-2">
-                        ${map.queue.length === 0 ? `
+                        ${queue.length === 0 ? `
                             <div class="text-center py-5 text-xs text-discord-subtle">Queue is empty.</div>
-                        ` : map.queue.map((q, idx) => `
+                        ` : queue.map((q, idx) => `
                             <div class="rounded-xl p-3 bg-discord-bg/85 border border-discord-border/70 flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <span class="font-mono text-xs font-bold text-indigo-300 mr-2">#${idx + 1}</span>
@@ -1416,6 +1479,7 @@
         }
 
         function renderAll() {
+            state.maps = normalizeMaps(state.maps);
             document.getElementById('live-clock').textContent = getFormattedClock(true);
             renderHeaderAndSidebar();
             renderPingAlert();
@@ -1429,12 +1493,12 @@
             const nowMs = Date.now();
             document.querySelectorAll('[data-party-timer]').forEach(el => {
                 const map = state.maps[el.getAttribute('data-map-id')];
-                const m = map?.activeParty.find(p => p.name === el.getAttribute('data-party-timer'));
+                const m = map?.activeParty?.find(p => p.name === el.getAttribute('data-party-timer'));
                 if (m) el.textContent = formatHMS(getSessionElapsedSeconds(m, nowMs));
             });
             document.querySelectorAll('[data-queue-wait]').forEach(el => {
                 const map = state.maps[el.getAttribute('data-map-id')];
-                const q = map?.queue.find(entry => entry.name === el.getAttribute('data-player-name'));
+                const q = map?.queue?.find(entry => entry.name === el.getAttribute('data-player-name'));
                 if (q) el.textContent = formatHMS(getQueueElapsedSeconds(q, nowMs));
             });
             if (state.activePing && state.activePing.expiresAt) {
@@ -1512,7 +1576,7 @@
                     try {
                         const parsed = JSON.parse(ev.target.result);
                         if (parsed && parsed.maps && Array.isArray(parsed.roster)) {
-                            state = Object.assign(buildDefaultState(), parsed);
+                            state = Object.assign(buildDefaultState(), parsed, { maps: normalizeMaps(parsed.maps) });
                             saveState();
                             renderAll();
                             showToast('Imported', 'State restored from JSON.', 'green');
@@ -1608,6 +1672,7 @@
         });
 
         function initApp() {
+            state.maps = normalizeMaps(state.maps);
             const tzSel = document.getElementById('tz-select');
             tzSel.innerHTML = SUPPORTED_TIMEZONES.map(t =>
                 `<option value="${t.id}" ${t.id === state.timezone ? 'selected' : ''}>${t.label}</option>`
