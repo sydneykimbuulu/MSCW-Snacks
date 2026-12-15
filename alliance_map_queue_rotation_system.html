@@ -140,9 +140,9 @@
                         <span class="hidden xl:inline">Import</span>
                         <input id="import-json-input" type="file" accept=".json,application/json" class="hidden">
                     </label>
-                    <button data-action="reset-data" title="Reset to Default Alliance State" class="px-2 py-1 rounded-lg hover:bg-rose-500/20 text-discord-muted hover:text-rose-300 text-[11px] font-semibold transition flex items-center gap-1">
+                    <button id="header-reset-btn" data-action="reset-data" title="Realm Admin Only: Clear All Map Parties & Queues" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 text-[11px] font-bold transition items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-rotate-left"></i>
-                        <span class="hidden xl:inline">Reset</span>
+                        <span>Reset All</span>
                     </button>
                 </div>
             </div>
@@ -1551,6 +1551,12 @@
         }
 
         function confirmResetData() {
+            const perms = getPermissions(getCurrentUser());
+            if (!perms.isRealmAdmin) {
+                showToast('Realm Admin Only', 'Only Realm Admins can reset all map parties and queues.', 'red');
+                closeResetModal();
+                return;
+            }
             localStorage.removeItem(STORAGE_KEY);
             localStorage.removeItem('alliance_map_queue_v3');
             localStorage.removeItem('alliance_map_queue_v2');
@@ -1578,11 +1584,7 @@
             ];
 
             saveState();
-            const modal = document.getElementById('reset-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            closeResetModal();
             renderAll();
             showToast('Queues & Parties Cleared', 'All map slots and waitlists are now empty and ready for fresh sign-ups.', 'blurple');
         }
@@ -1816,6 +1818,17 @@
                     authBtn.setAttribute('data-action', 'open-auth-modal');
                     authBtn.className = 'px-2.5 py-1 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer';
                     authBtn.innerHTML = '<i class="fa-solid fa-key text-[10px]"></i><span>Admin Login</span>';
+                }
+            }
+
+            const resetBtn = document.getElementById('header-reset-btn');
+            if (resetBtn) {
+                if (perms.isRealmAdmin) {
+                    resetBtn.classList.remove('hidden');
+                    resetBtn.classList.add('flex');
+                } else {
+                    resetBtn.classList.add('hidden');
+                    resetBtn.classList.remove('flex');
                 }
             }
 
@@ -2901,6 +2914,11 @@
         }
 
         function openResetModal() {
+            const perms = getPermissions(getCurrentUser());
+            if (!perms.isRealmAdmin) {
+                showToast('Realm Admin Only', 'Only Realm Admins can reset all map parties and queues.', 'red');
+                return;
+            }
             const modal = document.getElementById('reset-modal');
             if (modal) {
                 modal.classList.remove('hidden');
