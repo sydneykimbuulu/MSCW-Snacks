@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Font Awesome for crisp gaming/UI icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -425,7 +427,13 @@
                 <input type="hidden" id="guest-pending-map-id" value="">
                 <div>
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-discord-subtle mb-1">Character IGN *</label>
-                    <input id="guest-ign-input" type="text" required maxlength="24" placeholder="e.g. MapleHero" class="w-full bg-discord-bg border border-discord-border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-green">
+                    <input id="guest-ign-input" type="text" maxlength="24" placeholder="e.g. MapleHero" class="w-full bg-discord-bg border border-discord-border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-green">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-discord-subtle mb-1">Link to Alliance Roster Member (Optional)</label>
+                    <select id="guest-link-roster-select" class="w-full bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-discord-green cursor-pointer">
+                        <option value="">-- Unlinked Guest Session --</option>
+                    </select>
                 </div>
                 <div class="bg-amber-500/10 border border-amber-500/35 rounded-xl p-2.5 text-[11px] text-amber-200 leading-relaxed">
                     <div class="font-bold text-amber-300 flex items-center gap-1.5 mb-0.5">
@@ -435,12 +443,12 @@
                     To link your <span class="font-mono font-bold text-white">GUEST ###</span> tag to an alliance account, whisper <strong id="guest-modal-verifier-ign" class="text-white underline">Moonboi</strong> in-game with your <span class="font-mono font-bold text-amber-300">GUEST ###</span> code. Until approved, your link will show <span class="font-mono uppercase text-amber-300 font-bold">verification pending</span>.
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" data-action="close-admin-msg-modal" class="px-3.5 py-2 rounded-xl bg-discord-card hover:bg-discord-hover text-xs font-semibold text-discord-muted hover:text-white transition cursor-pointer">
+                    <button type="button" data-action="close-guest-modal" class="px-3.5 py-2 rounded-xl bg-discord-card hover:bg-discord-hover text-xs font-semibold text-discord-muted hover:text-white transition cursor-pointer">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-paper-plane"></i>
-                        <span>Send to Admins</span>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Save & Continue</span>
                     </button>
                 </div>
             </form>
@@ -838,10 +846,11 @@
 
         function buildDefaultState() {
             const now = Date.now();
-            const defaultState = {
+            return {
                 authenticatedStaffId: null,
                 guestProfile: null,
                 usedGuestIds: [],
+                guestLinks: {},
                 activeTab: 'dsg3',
                 timezone: 'America/Los_Angeles',
                 chatDrawerOpen: false,
@@ -941,7 +950,6 @@
                 ],
                 lastTickTimestamp: now
             };
-            return defaultState;
         }
 
         function loadState() {
@@ -984,7 +992,45 @@
 
         let state = loadState();
 
-        function saveState() {
+        const firebaseConfig = {
+            apiKey: "AIzaSyB0UIt5MRSl3t3-6Q1CbHE4HI6SnTMNNZ0",
+            authDomain: "msc-sydskneesdemo.firebaseapp.com",
+            databaseURL: "https://msc-sydskneesdemo-default-rtdb.firebaseio.com",
+            projectId: "msc-sydskneesdemo",
+            storageBucket: "msc-sydskneesdemo.firebasestorage.app",
+            messagingSenderId: "1027148694562",
+            appId: "1:1027148694562:web:f0e6195b0e6267374bb67b",
+            measurementId: "G-9FWQFHZ2EE"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const dbRef = firebase.database().ref("allianceMapQueue/liveState");
+        const CLIENT_ID = "client_" + Math.random().toString(36).slice(2, 10);
+        let isApplyingRemoteState = false;
+
+        const SHARED_KEYS = [
+            "usedGuestIds",
+            "guestVerifierIgn",
+            "pendingGuestLinks",
+            "guestLinks",
+            "baseRulesAckCount",
+            "rulesAckedBy",
+            "roster",
+            "maps",
+            "adminMessages",
+            "activePing",
+            "activityLog"
+        ];
+
+        function extractSharedState(src) {
+            const out = {};
+            SHARED_KEYS.forEach((k) => {
+                if (src[k] !== undefined) out[k] = src[k];
+            });
+            return out;
+        }
+
+        function saveLocalOnly() {
             try {
                 state.lastTickTimestamp = Date.now();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -992,6 +1038,31 @@
                 // Ignore storage quota errors in sandboxed iframes
             }
         }
+
+        let saveState = function () {
+            saveLocalOnly();
+            if (isApplyingRemoteState) return;
+            dbRef.set({
+                ...extractSharedState(state),
+                _meta: { senderId: CLIENT_ID, updatedAt: Date.now() }
+            });
+        };
+
+        dbRef.on("value", (snap) => {
+            const remote = snap.val();
+            if (!remote || !remote.maps) return;
+            if (remote._meta && remote._meta.senderId === CLIENT_ID) return;
+
+            isApplyingRemoteState = true;
+            SHARED_KEYS.forEach((k) => {
+                if (remote[k] !== undefined) {
+                    state[k] = remote[k];
+                }
+            });
+            saveLocalOnly();
+            renderAll();
+            isApplyingRemoteState = false;
+        });
 
         function hasUserSeenHowTo() {
             try {
@@ -1183,7 +1254,6 @@
             const rosterMatch = state.roster.find(r => r.name.toLowerCase() === String(rosterName || '').trim().toLowerCase());
             if (!rosterMatch) return false;
 
-            // If already verified for this member, keep verified
             if (state.guestLinks && state.guestLinks[guestCode] && state.guestLinks[guestCode].toLowerCase() === rosterMatch.name.toLowerCase()) {
                 return true;
             }
@@ -1233,7 +1303,7 @@
 
         function createOrUpdateGuestProfile(rawIgn, linkedRosterIgn = '') {
             const cleanIgn = String(rawIgn || '').trim().replace(/\s+/g, ' ');
-            if (!cleanIgn) return null;
+            if (!cleanIgn && !linkedRosterIgn) return null;
 
             if (!Array.isArray(state.usedGuestIds)) {
                 state.usedGuestIds = [];
@@ -1249,7 +1319,6 @@
                 ? state.roster.find(r => r.name.toLowerCase() === String(linkedRosterIgn).trim().toLowerCase())
                 : state.roster.find(r => r.name.toLowerCase() === cleanIgn.toLowerCase());
 
-            // Only reuse a remembered guest code if it is already VERIFIED in the roster
             let verifiedGuestCode = null;
             if (explicitRosterMatch) {
                 if (explicitRosterMatch.linkedGuestCode) {
@@ -1295,7 +1364,8 @@
                 state.guestLinks[guestCode].toLowerCase() === explicitRosterMatch.name.toLowerCase()
             );
 
-            const resolvedIgn = isAlreadyVerified ? explicitRosterMatch.name : cleanIgn;
+            const effectiveIgn = cleanIgn || (explicitRosterMatch ? explicitRosterMatch.name : 'Guest');
+            const resolvedIgn = isAlreadyVerified ? explicitRosterMatch.name : effectiveIgn;
             const displayName = `${guestCode} (${resolvedIgn})`;
             const oldDisplayName = state.guestProfile?.displayName;
 
@@ -1311,7 +1381,7 @@
             if (isAlreadyVerified && explicitRosterMatch) {
                 linkGuestCodeToRoster(guestCode, explicitRosterMatch.name, true);
             } else if (explicitRosterMatch) {
-                requestGuestLinkApproval(guestCode, explicitRosterMatch.name, cleanIgn);
+                requestGuestLinkApproval(guestCode, explicitRosterMatch.name, effectiveIgn);
             } else if (oldDisplayName && oldDisplayName !== displayName) {
                 const cfg = ROLE_CONFIG['Member'];
                 Object.values(state.maps).forEach(m => {
@@ -1388,7 +1458,6 @@
                     state.guestProfile.displayName = unlinkedDisplayName;
                 }
 
-                // Revert any active party slots, queue entries, or active pings back to unlinked Guest
                 const guestPrefixRegex = new RegExp(`^${normalizedCode.replace(/\s+/, '\\s+')}\\b`, 'i');
                 Object.values(state.maps).forEach(m => {
                     m.activeParty.forEach(p => {
@@ -1436,7 +1505,6 @@
                 delete state.guestLinks[member.linkedGuestCode];
             }
 
-            // Mark verified in roster & clear any pending approval entry
             member.linkedGuestCode = normalizedCode;
             state.guestLinks[normalizedCode] = member.name;
             delete state.pendingGuestLinks[normalizedCode];
@@ -2309,7 +2377,6 @@
             renderAll();
         }
 
-        // Roster Actions with Scoped Alliance Admin Guardrails
         function handleAddRosterMember(form) {
             const actor = getCurrentUser();
             const perms = getPermissions(actor);
@@ -2634,7 +2701,7 @@
             }
 
             if (Math.floor(nowMs / 1000) % 5 === 0) {
-                saveState();
+                saveLocalOnly();
             }
 
             if (needsFullRender) {
@@ -3516,7 +3583,7 @@
                                                     Pull →
                                                 </button>
                                                 ${perms.canBoostPriority && idx > 0 ? `
-                                                    <button data-action="admin-boost" data-map="${map.id}" data-player="${escapeHtml(entry.name)}" title="Realm Admin: Boost to #1" class="px-2 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover text-emerald-300 border border-discord-border text-xs font-bold transition cursor-pointer">
+                                                    <button data-action="admin-boost" data-map="${map.id}" data-player="${escapeHtml(entry.name)}" title="Realm Admin: Boost to #1" class="px-2.5 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover text-emerald-300 border border-discord-border text-xs font-bold transition cursor-pointer">
                                                         ↑
                                                     </button>
                                                 ` : ''}
@@ -3997,7 +4064,7 @@
                                                     <button data-action="approve-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" data-player="${escapeHtml(req.rosterName)}" class="px-2.5 py-1 rounded-lg bg-discord-green hover:bg-discord-greenHover text-white text-[11px] font-bold cursor-pointer">
                                                         ✅ Approve & Verify
                                                     </button>
-                                                    <button data-action="reject-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-[11px] font-bold cursor-pointer">
+                                                    <button data-action="reject-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-[11px] font-bold cursor-pointer">
                                                         Decline
                                                     </button>
                                                 </div>
@@ -4010,7 +4077,6 @@
                             </div>
                         </div>
                     ` : ''}
-                    </div>
 
                     ${showAddForm && perms.canAddRosterMember ? `
                         <form id="add-member-form" class="mt-3 p-3 rounded-xl bg-discord-bg border border-discord-border space-y-2.5">
@@ -4209,120 +4275,101 @@
                                 Acknowledge these rules once to confirm your queue eligibility, or message admins if you have questions.
                             </p>
                         </div>
-                        <!-- <span class="text-xs font-mono px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
-                            ✅ ${totalAcks} Verified Members -->
+                        <span class="text-xs font-mono px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
+                            ✅ ${totalAcks} Verified Members
                         </span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
                         <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-amber-300 text-sm">1. Queue Priority Order</h3>
-                            <ol class="space-y-1 text-discord-text list-decimal list-inside">
-                                <li><strong>Tier 1 (8h Cap):</strong> Map Managers & Party Leads</li>
-                                <li><strong>Tier 2 (4h Cap):</strong> War Cert Alliance Members</li>
-                                <li><strong>Tier 3 (4h Cap):</strong> General Alliance Members</li>
-                                <li><strong>Tier 4 (2h Cap):</strong> VIP & On-Call Rotations</li>
-                                <li><strong>Tier 5 (2h Cap):</strong> Training Map Rotation</li>
-                                <li><strong>Tier 6 (1h Cap):</strong> MQ-STRIKE</li>
-                            </ol>
+                            <h3 class="font-bold text-amber-300 text-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-layer-group"></i> Priority Tiers & Rotation Caps
+                            </h3>
+                            <p class="text-discord-muted leading-relaxed">
+                                • <strong class="text-white">Tier 1 (Party Leads & Map Managers):</strong> 8h max session cap.<br>
+                                • <strong class="text-white">Tier 2 & 3 (War Cert & Alliance Members):</strong> 4h max session cap.<br>
+                                • <strong class="text-white">Tier 4–6 (VIP, Training, MQ-STRIKE):</strong> 1h–2h max session cap.
+                            </p>
                         </div>
 
                         <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-sky-300 text-sm">2. 5-Minute Ready Pings & AFK Grace</h3>
-                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
-                                <li>When pinged in <code class="text-white">#chat-queues</code>, you have <strong class="text-white">5 minutes</strong> to accept your spot.</li>
-                                <li>Use <strong class="text-amber-300">AFK Pause (15m)</strong> if stepping away briefly so you aren't skipped.</li>
-                                <li>Max cap alerts notify hosts when your <strong class="text-emerald-400">Tier Duration </strong> for your session finishes so the next player rotates in smoothly.</li>
-                            </ul>
-                        </div>
-
-                        <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-4 space-y-2 md:col-span-2">
-                            <h3 class="font-bold text-rose-300 text-sm">3. Channel Defense & Handling KSers</h3>
-                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
-                                <li>Active party members and queued players assist with channel defense when requested by a Map Host.</li>
-                                <li><strong>Do NOT engage or argue with KSers</strong>—report incidents directly to Realm Admins / Map Hosts using the button below.</li>
-                            </ul>
+                            <h3 class="font-bold text-emerald-300 text-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-bell"></i> Ready Pings, AFK & Guest Links
+                            </h3>
+                            <p class="text-discord-muted leading-relaxed">
+                                • When pinged for an open slot, accept within <strong class="text-white">5 minutes</strong>.<br>
+                                • Use <strong class="text-amber-300">AFK Pause (15m)</strong> before stepping away.<br>
+                                • Guests receive a unique <span class="font-mono text-amber-300">GUEST ###</span> tag and whisper <strong class="text-white">${escapeHtml(state.guestVerifierIgn || 'Moonboi')}</strong> in-game to verify roster links.
+                            </p>
                         </div>
                     </div>
 
-                    <div class="pt-4 border-t border-discord-border flex flex-wrap items-center justify-between gap-3">
-                        ${hasAcked ? `
-                            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
-                                <i class="fa-solid fa-circle-check text-sm"></i>
-                                <span>Rules Acknowledged as ${escapeHtml(user.name)}</span>
-                            </div>
-                        ` : `
-                            <button data-action="toggle-rules-ack" class="px-4 py-2.5 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs sm:text-sm font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
-                                <span>✅ Acknowledge Rules</span>
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-discord-border">
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <button data-action="ack-rules" class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                                hasAcked
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-discord-green hover:bg-discord-greenHover text-white shadow-md glow-green'
+                            }">
+                                <i class="fa-solid ${hasAcked ? 'fa-check-double' : 'fa-check'}"></i>
+                                <span>${hasAcked ? `Rules Acknowledged (${escapeHtml(user.name)})` : 'Acknowledge Rules'}</span>
                             </button>
-                        `}
 
-                        <button data-action="open-admin-msg-modal" class="px-4 py-2.5 rounded-xl bg-discord-card hover:bg-discord-hover text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-envelope-open-text"></i>
-                            <span>Message Admins / Ask a Question</span>
-                        </button>
-                    </div>
-                </section>
-
-                <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-5 shadow-md space-y-3">
-                    <div class="flex items-center justify-between border-b border-discord-border pb-3">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-comments text-sky-400"></i>
-                            <h3 class="text-sm font-extrabold text-white">Questions & Admin Replies (${myMessages.length})</h3>
+                            <button data-action="open-admin-msg-modal" class="px-4 py-2.5 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-envelope-open-text"></i>
+                                <span>Message Admins / Ask Question</span>
+                            </button>
                         </div>
-                        <span class="text-[11px] text-discord-subtle">Admin responses appear live below</span>
+
+                        <span class="text-[11px] font-mono text-discord-subtle">
+                            Signed in as: <strong class="text-white">${escapeHtml(user.name)}</strong>
+                        </span>
                     </div>
 
-                    ${myMessages.length === 0 ? `
-                        <p class="text-xs text-discord-muted py-3 text-center">No questions submitted yet. Click <strong>Message Admins / Ask a Question</strong> above to reach staff.</p>
-                    ` : `
-                        <div class="space-y-2.5">
-                            ${myMessages.map(msg => `
-                                <div class="rounded-xl p-3 bg-discord-bg/85 border border-discord-border/70 space-y-2">
-                                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-bold text-white">${escapeHtml(msg.sender)}</span>
-                                            <span class="px-2 py-0.5 rounded bg-discord-card text-sky-300 border border-discord-border text-[10px]">${escapeHtml(msg.topic)}</span>
+                    ${myMessages.length > 0 ? `
+                        <div class="pt-4 border-t border-discord-border/70 space-y-2.5">
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-discord-muted flex items-center gap-1.5">
+                                <i class="fa-solid fa-comments text-sky-400"></i>
+                                <span>Admin Inbox Responses & Tickets</span>
+                            </h3>
+                            <div class="space-y-2">
+                                ${myMessages.slice(0, 6).map(m => `
+                                    <div class="bg-discord-bg/85 border border-discord-border/70 rounded-xl p-3 text-xs space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-bold text-white">${escapeHtml(m.sender)}</span>
+                                                <span class="text-[10px] px-2 py-0.5 rounded bg-discord-card text-sky-300 font-semibold">${escapeHtml(m.topic)}</span>
+                                            </div>
+                                            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded ${
+                                                m.status === 'resolved'
+                                                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                            }">${escapeHtml(m.status)}</span>
                                         </div>
-                                        <span class="font-mono text-[10px] px-2 py-0.5 rounded ${
-                                            msg.replies && msg.replies.length > 0
-                                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold'
-                                                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                        }">
-                                            ${msg.replies && msg.replies.length > 0 ? '✅ Answered' : '⏳ Awaiting Reply'}
-                                        </span>
+                                        <p class="text-discord-muted">"${escapeHtml(m.message)}"</p>
+                                        ${(m.replies || []).map(r => `
+                                            <div class="ml-3 pl-3 border-l-2 border-discord-blurple bg-discord-sidebar/70 rounded-r-lg p-2">
+                                                <div class="text-[10px] font-bold text-indigo-300">${escapeHtml(r.author)} <span class="text-discord-subtle font-normal">(${escapeHtml(r.roleBadge)})</span></div>
+                                                <p class="text-white mt-0.5">${escapeHtml(r.text)}</p>
+                                            </div>
+                                        `).join('')}
                                     </div>
-                                    <p class="text-xs text-discord-text">${escapeHtml(msg.message)}</p>
-                                    ${msg.replies && msg.replies.length > 0 ? `
-                                        <div class="pl-3 border-l-2 border-discord-blurple space-y-1.5 pt-1">
-                                            ${msg.replies.map(r => `
-                                                <div class="bg-discord-sidebar/90 rounded-lg p-2 text-xs">
-                                                    <div class="flex items-center gap-1.5 text-[10px] mb-0.5">
-                                                        <span class="font-bold text-indigo-300">${escapeHtml(r.author)}</span>
-                                                        <span class="text-discord-subtle">(${escapeHtml(r.roleBadge)})</span>
-                                                        <span class="font-mono text-discord-subtle ml-auto">${escapeHtml(formatJoinedTimestamp(r.createdAt))}</span>
-                                                    </div>
-                                                    <p class="text-white">${escapeHtml(r.text)}</p>
-                                                </div>
-                                            `).join('')}
-                                        </div>
-                                    ` : ''}
-                                </div>
-                            `).join('')}
+                                `).join('')}
+                            </div>
                         </div>
-                    `}
+                    ` : ''}
                 </section>
             `;
         }
 
-        function renderInboxView(container) {
+        function renderAdminInboxView(container) {
             if (!container) container = document.getElementById('view-inbox');
             if (!container) return;
 
             const actor = getCurrentUser();
             const perms = getPermissions(actor);
 
-            if (!perms.canViewRoster) {
+            if (!perms.canManageMaps) {
                 container.innerHTML = `
                     <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-8 text-center shadow-md space-y-3">
                         <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-300 flex items-center justify-center mx-auto text-xl">
@@ -4330,7 +4377,7 @@
                         </div>
                         <h2 class="text-base sm:text-lg font-extrabold text-white">#admin-inbox is Locked</h2>
                         <p class="text-xs text-discord-muted max-w-md mx-auto leading-relaxed">
-                            Only verified Realm Admins, Realm Map Hosts, and Alliance Admins can view and reply to member messages.
+                            Only verified Realm Admins, Realm Map Hosts, and Alliance Admins can view and answer member inbox messages.
                         </p>
                         <div class="pt-2">
                             <button data-action="open-auth-modal" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer">
@@ -4344,184 +4391,162 @@
             }
 
             const messages = state.adminMessages || [];
-            const pendingLinksList = Object.values(state.pendingGuestLinks || {});
-            const openCount = messages.filter(m => m.status !== 'resolved').length + pendingLinksList.length;
+            const pendingLinks = Object.values(state.pendingGuestLinks || {});
 
             container.innerHTML = `
                 <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 sm:p-5 shadow-md space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-discord-border">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-discord-border">
                         <div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
                                 <span class="text-lg">📥</span>
-                                <h2 class="text-base sm:text-lg font-extrabold text-white">#admin-inbox (${messages.length + pendingLinksList.length})</h2>
-                                <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full ${
-                                    openCount > 0
-                                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                }">
-                                    ${openCount} Open
+                                <h2 class="text-base sm:text-lg font-extrabold text-white">#admin-inbox</h2>
+                                <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-discord-blurple/20 text-indigo-300 border border-discord-blurple/40 font-bold">
+                                    ${messages.length} Ticket${messages.length === 1 ? '' : 's'}
                                 </span>
+                                ${pendingLinks.length > 0 ? `
+                                    <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                                        ${pendingLinks.length} Pending Guest Link${pendingLinks.length === 1 ? '' : 's'}
+                                    </span>
+                                ` : ''}
                             </div>
-                            <p class="text-xs text-discord-muted mt-1">
-                                Guest link whisper verifications, questions, and KSer reports submitted by members.
+                            <p class="text-xs text-discord-muted mt-0.5">
+                                Review member questions, KSer/defense reports, and guest verification requests.
                             </p>
                         </div>
                     </div>
 
-                    ${pendingLinksList.length > 0 ? `
-                        <div class="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/40 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-user-check"></i>
-                                    <span>Guest Link Verification Requests (${pendingLinksList.length})</span>
-                                </span>
-                                <span class="text-[11px] text-amber-200/80">Verifier: <strong class="text-white">${escapeHtml(state.guestVerifierIgn || 'Moonboi')}</strong></span>
+                    ${pendingLinks.length > 0 ? `
+                        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2">
+                            <div class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-user-check"></i>
+                                <span>Pending Guest Link Approvals (Whisper Verifier: ${escapeHtml(state.guestVerifierIgn || 'Moonboi')})</span>
                             </div>
-                            <div class="space-y-2">
-                                ${pendingLinksList.map(req => {
-                                    const canApprove = perms.canEditRosterForGuild(req.guild);
-                                    const g = GUILDS[req.guild] || GUILDS.Realm;
-                                    return `
-                                        <div class="flex flex-wrap items-center justify-between gap-2 bg-discord-bg/90 border border-discord-border/70 rounded-xl px-3 py-2.5 text-xs">
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">${escapeHtml(req.guestCode)}</span>
-                                                <span class="text-discord-muted">(${escapeHtml(req.guestIgn)})</span>
-                                                <span class="text-discord-subtle">wants to link to</span>
-                                                <strong class="text-white">${escapeHtml(req.rosterName)}</strong>
-                                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded border ${g.color}">${escapeHtml(req.guild)}</span>
-                                                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">verification pending</span>
-                                            </div>
-                                            ${canApprove ? `
-                                                <div class="flex items-center gap-1.5 ml-auto">
-                                                    <button data-action="approve-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" data-player="${escapeHtml(req.rosterName)}" class="px-3 py-1.5 rounded-lg bg-discord-green hover:bg-discord-greenHover text-white text-[11px] font-bold cursor-pointer">
-                                                        ✅ Approve & Verify
-                                                    </button>
-                                                    <button data-action="reject-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-[11px] font-bold cursor-pointer">
-                                                        Decline
-                                                    </button>
-                                                </div>
-                                            ` : `
-                                                <span class="text-[10px] text-discord-subtle">Requires ${escapeHtml(req.guild)} Admin</span>
-                                            `}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    ${messages.length === 0 ? `
-                        <div class="text-center py-8 bg-discord-bg/60 rounded-xl border border-dashed border-discord-border">
-                            <p class="text-xs font-semibold text-discord-muted">No member messages or reports in #admin-inbox.</p>
-                        </div>
-                    ` : `
-                        <div class="space-y-3">
-                            ${messages.map(msg => {
-                                const g = GUILDS[msg.guild] || GUILDS.Realm;
-                                const replies = msg.replies || [];
-                                const isResolved = msg.status === 'resolved';
+                            ${pendingLinks.map(req => {
+                                const canApprove = perms.canEditRosterForGuild(req.guild);
                                 return `
-                                    <div class="rounded-xl p-3.5 bg-discord-bg/85 border border-discord-border/70 space-y-2.5">
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-bold text-xs text-white">${escapeHtml(msg.sender)}</span>
-                                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded border ${g.color}">${escapeHtml(msg.guild || 'Realm')}</span>
-                                                <span class="text-[10px] px-2 py-0.5 rounded bg-discord-card text-sky-300 border border-discord-border">${escapeHtml(msg.topic)}</span>
-                                                <span class="text-[10px] font-mono text-discord-subtle">${escapeHtml(formatJoinedTimestamp(msg.createdAt))}</span>
-                                            </div>
-                                            <div class="flex items-center gap-1.5 ml-auto">
-                                                <button data-action="toggle-msg-status" data-msg-id="${escapeHtml(msg.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
-                                                    isResolved
-                                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                                        : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                                }">
-                                                    ${isResolved ? '✅ Resolved' : '⏳ Open'}
-                                                </button>
-                                                ${perms.isRealmAdmin ? `
-                                                    <button data-action="delete-admin-msg" data-msg-id="${escapeHtml(msg.id)}" title="Delete message" class="px-2 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-[10px] font-bold cursor-pointer">
-                                                        ×
-                                                    </button>
-                                                ` : ''}
-                                            </div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 bg-discord-bg/90 rounded-lg px-3 py-2 border border-discord-border/70 text-xs">
+                                        <div>
+                                            <span class="font-mono font-bold text-amber-300">${escapeHtml(req.guestCode)}</span>
+                                            <span class="text-discord-muted">(${escapeHtml(req.guestIgn)})</span>
+                                            <span class="text-discord-subtle mx-1">→</span>
+                                            <strong class="text-white">${escapeHtml(req.rosterName)}</strong>
+                                            <span class="text-[10px] text-discord-muted ml-1">[${escapeHtml(req.guild)}]</span>
                                         </div>
-
-                                        <p class="text-xs text-discord-text leading-relaxed bg-discord-sidebar/70 rounded-lg p-2.5 border border-discord-border/50">
-                                            ${escapeHtml(msg.message)}
-                                        </p>
-
-                                        ${replies.length > 0 ? `
-                                            <div class="pl-3 border-l-2 border-discord-blurple space-y-1.5">
-                                                ${replies.map(r => `
-                                                    <div class="bg-discord-sidebar/60 rounded-lg p-2 text-xs">
-                                                        <div class="flex items-center gap-1.5 text-[10px] mb-0.5">
-                                                            <span class="font-bold text-indigo-300">${escapeHtml(r.author)}</span>
-                                                            <span class="text-discord-subtle">(${escapeHtml(r.roleBadge)})</span>
-                                                            <span class="font-mono text-discord-subtle ml-auto">${escapeHtml(formatJoinedTimestamp(r.createdAt))}</span>
-                                                        </div>
-                                                        <p class="text-discord-text">${escapeHtml(r.text)}</p>
-                                                    </div>
-                                                `).join('')}
+                                        ${canApprove ? `
+                                            <div class="flex items-center gap-1.5">
+                                                <button data-action="approve-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" data-player="${escapeHtml(req.rosterName)}" class="px-2.5 py-1 rounded-lg bg-discord-green hover:bg-discord-greenHover text-white text-[11px] font-bold cursor-pointer">
+                                                    ✅ Approve Link
+                                                </button>
+                                                <button data-action="reject-guest-link" data-guest-code="${escapeHtml(req.guestCode)}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-[11px] font-bold cursor-pointer">
+                                                    Decline
+                                                </button>
                                             </div>
-                                        ` : ''}
-
-                                        <form data-inbox-reply-form="${escapeHtml(msg.id)}" class="flex items-center gap-2 pt-1">
-                                            <input type="text" name="replyText" required maxlength="250" placeholder="Write a staff reply..." class="flex-1 bg-discord-sidebar border border-discord-border rounded-lg px-3 py-1.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
-                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition cursor-pointer">
-                                                Reply
-                                            </button>
-                                        </form>
+                                        ` : `<span class="text-[11px] text-discord-subtle">Scoped to ${escapeHtml(req.guild)} Admin</span>`}
                                     </div>
                                 `;
                             }).join('')}
                         </div>
-                    `}
+                    ` : ''}
+
+                    <div class="space-y-3">
+                        ${messages.length === 0 ? `
+                            <div class="text-center py-8 bg-discord-bg/60 rounded-xl border border-dashed border-discord-border">
+                                <p class="text-sm font-semibold text-discord-muted">No inbox messages yet.</p>
+                            </div>
+                        ` : messages.map(msg => {
+                            const g = GUILDS[msg.guild] || GUILDS.Realm;
+                            const isResolved = msg.status === 'resolved';
+                            return `
+                                <div class="bg-discord-bg/85 border border-discord-border/80 rounded-xl p-3.5 space-y-2.5 text-xs">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-bold text-sm text-white">${escapeHtml(msg.sender)}</span>
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${g.color}">${escapeHtml(msg.guild)}</span>
+                                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">${escapeHtml(msg.topic)}</span>
+                                            <span class="text-[10px] font-mono text-discord-subtle">${escapeHtml(formatJoinedTimestamp(msg.createdAt))}</span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <button data-action="toggle-inbox-status" data-msg-id="${escapeHtml(msg.id)}" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                                isResolved
+                                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                                            }">
+                                                ${isResolved ? '✅ Resolved' : '⏳ Open'}
+                                            </button>
+                                            ${perms.isRealmAdmin ? `
+                                                <button data-action="delete-inbox-msg" data-msg-id="${escapeHtml(msg.id)}" title="Delete ticket" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-[11px] font-bold cursor-pointer">
+                                                    ×
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+
+                                    <p class="text-white bg-discord-sidebar/60 rounded-lg p-2.5 border border-discord-border/50 leading-relaxed">
+                                        ${escapeHtml(msg.message)}
+                                    </p>
+
+                                    ${(msg.replies || []).length > 0 ? `
+                                        <div class="space-y-1.5 pl-3 border-l-2 border-discord-blurple">
+                                            ${msg.replies.map(r => `
+                                                <div class="bg-discord-sidebar/80 rounded-lg p-2 border border-discord-border/50">
+                                                    <div class="text-[10px] font-bold text-indigo-300">${escapeHtml(r.author)} <span class="text-discord-subtle font-normal">• ${escapeHtml(r.roleBadge)}</span></div>
+                                                    <p class="text-discord-text mt-0.5">${escapeHtml(r.text)}</p>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    ` : ''}
+
+                                    <form data-inbox-reply-form="${escapeHtml(msg.id)}" class="flex items-center gap-2 pt-1">
+                                        <input type="text" name="replyText" required maxlength="250" placeholder="Write a staff reply..." class="flex-1 bg-discord-sidebar border border-discord-border rounded-lg px-3 py-1.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold cursor-pointer">
+                                            Reply
+                                        </button>
+                                    </form>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
                 </section>
             `;
         }
 
         function renderActiveView() {
-            const viewMap = document.getElementById('view-map');
-            const viewRoster = document.getElementById('view-roster');
-            const viewGuests = document.getElementById('view-guests');
-            const viewRules = document.getElementById('view-rules');
-            const viewInbox = document.getElementById('view-inbox');
+            const mapView = document.getElementById('view-map');
+            const rosterView = document.getElementById('view-roster');
+            const guestsView = document.getElementById('view-guests');
+            const rulesView = document.getElementById('view-rules');
+            const inboxView = document.getElementById('view-inbox');
 
-            [viewMap, viewRoster, viewGuests, viewRules, viewInbox].forEach(el => {
-                if (el) {
-                    el.classList.add('hidden');
-                    el.classList.remove('flex');
-                }
-            });
+            if (mapView) mapView.classList.add('hidden');
+            if (rosterView) rosterView.classList.add('hidden');
+            if (guestsView) guestsView.classList.add('hidden');
+            if (rulesView) rulesView.classList.add('hidden');
+            if (inboxView) inboxView.classList.add('hidden');
 
             if (state.activeTab === 'roster') {
-                if (viewRoster) {
-                    viewRoster.classList.remove('hidden');
-                    viewRoster.classList.add('flex');
-                    renderRosterView(viewRoster);
+                if (rosterView) {
+                    rosterView.classList.remove('hidden');
+                    renderRosterView(rosterView);
                 }
             } else if (state.activeTab === 'guests') {
-                if (viewGuests) {
-                    viewGuests.classList.remove('hidden');
-                    viewGuests.classList.add('flex');
-                    renderGuestRosterView(viewGuests);
+                if (guestsView) {
+                    guestsView.classList.remove('hidden');
+                    renderGuestRosterView(guestsView);
                 }
             } else if (state.activeTab === 'rules') {
-                if (viewRules) {
-                    viewRules.classList.remove('hidden');
-                    viewRules.classList.add('flex');
-                    renderRulesView(viewRules);
+                if (rulesView) {
+                    rulesView.classList.remove('hidden');
+                    renderRulesView(rulesView);
                 }
             } else if (state.activeTab === 'inbox') {
-                if (viewInbox) {
-                    viewInbox.classList.remove('hidden');
-                    viewInbox.classList.add('flex');
-                    renderInboxView(viewInbox);
+                if (inboxView) {
+                    inboxView.classList.remove('hidden');
+                    renderAdminInboxView(inboxView);
                 }
             } else {
-                if (viewMap) {
-                    viewMap.classList.remove('hidden');
-                    viewMap.classList.add('flex');
-                    renderMapView(viewMap);
+                if (mapView) {
+                    mapView.classList.remove('hidden');
+                    renderMapView(mapView);
                 }
             }
         }
@@ -4536,120 +4561,73 @@
             renderChatDrawerState();
         }
 
-        function openAuthModal() {
-            const modal = document.getElementById('auth-modal');
-            const input = document.getElementById('staff-passcode-input');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
-            if (input) {
-                input.value = '';
-                setTimeout(() => input.focus(), 50);
-            }
-        }
-
-        function closeAuthModal() {
-            const modal = document.getElementById('auth-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
-        }
-
-        function openGuestModal(pendingMapId = '') {
-            const modal = document.getElementById('guest-ign-modal');
-            const ignInput = document.getElementById('guest-ign-input');
-            const mapInput = document.getElementById('guest-pending-map-id');
-            const linkSelect = document.getElementById('guest-link-roster-select');
-            const verifierEl = document.getElementById('guest-modal-verifier-ign');
-            if (verifierEl) verifierEl.textContent = state.guestVerifierIgn || 'Moonboi';
-            if (mapInput) mapInput.value = pendingMapId || '';
-            if (linkSelect) {
-                const currentLinked = state.guestProfile?.linkedRosterName || state.guestProfile?.pendingRosterName || '';
-                linkSelect.innerHTML = `<option value="">-- Unlinked Guest Session --</option>` +
-                    state.roster
-                        .slice()
-                        .sort((a, b) => a.name.localeCompare(b.name))
-                        .map(r => `<option value="${escapeHtml(r.name)}" ${r.name.toLowerCase() === currentLinked.toLowerCase() ? 'selected' : ''}>${escapeHtml(r.name)} (${escapeHtml(r.guild)} • ${escapeHtml(r.role)}${r.linkedGuestCode ? ' • Verified ' + escapeHtml(r.linkedGuestCode) : ''})</option>`)
-                        .join('');
-            }
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
-            if (ignInput) {
-                ignInput.value = state.guestProfile?.ign || '';
-                setTimeout(() => ignInput.focus(), 50);
-            }
-        }
-
-        function closeGuestModal() {
-            const modal = document.getElementById('guest-ign-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
-        }
-
+        // ==========================================
+        // 7. MODALS & EVENT DELEGATION
+        // ==========================================
         function openResetModal() {
-            const perms = getPermissions(getCurrentUser());
-            if (!perms.isRealmAdmin) {
-                showToast('Realm Admin Only', 'Only Realm Admins can reset all map parties and queues.', 'red');
-                return;
-            }
             const modal = document.getElementById('reset-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         }
 
         function closeResetModal() {
             const modal = document.getElementById('reset-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         }
 
-        function openHowToModal() {
-            markHowToAsSeen();
-            const modal = document.getElementById('howto-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
+        function openAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            const input = document.getElementById('staff-passcode-input');
+            if (!modal) return;
+            if (input) input.value = '';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input && input.focus(), 50);
         }
 
-        function closeHowToModal() {
-            markHowToAsSeen();
-            const modal = document.getElementById('howto-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+        function closeAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         }
 
-        function openAdminMsgModal() {
-            const modal = document.getElementById('admin-msg-modal');
-            const textInput = document.getElementById('admin-msg-text');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
+        function openGuestModal(pendingMapId = '') {
+            const modal = document.getElementById('guest-ign-modal');
+            const hiddenMap = document.getElementById('guest-pending-map-id');
+            const input = document.getElementById('guest-ign-input');
+            const linkSelect = document.getElementById('guest-link-roster-select');
+            const verifierSpan = document.getElementById('guest-modal-verifier-ign');
+            if (!modal) return;
+
+            if (verifierSpan) {
+                verifierSpan.textContent = state.guestVerifierIgn || 'Moonboi';
             }
-            if (textInput) {
-                textInput.value = '';
-                setTimeout(() => textInput.focus(), 50);
+
+            if (hiddenMap) hiddenMap.value = pendingMapId || '';
+            if (input) {
+                input.value = state.guestProfile?.ign || '';
             }
+            if (linkSelect) {
+                const currentLinked = state.guestProfile?.linkedRosterName || state.guestProfile?.pendingRosterName || '';
+                const sortedRoster = state.roster.slice().sort((a, b) => a.name.localeCompare(b.name));
+                linkSelect.innerHTML =
+                    `<option value="">-- Unlinked Guest Session --</option>` +
+                    sortedRoster.map(r => `<option value="${escapeHtml(r.name)}" ${r.name.toLowerCase() === currentLinked.toLowerCase() ? 'selected' : ''}>${escapeHtml(r.name)} (${escapeHtml(r.guild)} • ${escapeHtml(r.role)})</option>`).join('');
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input && input.focus(), 50);
         }
 
-        function closeAdminMsgModal() {
-            const modal = document.getElementById('admin-msg-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+        function closeGuestModal() {
+            const modal = document.getElementById('guest-ign-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         }
 
         function openNewMapModal() {
@@ -4659,71 +4637,89 @@
                 return;
             }
             const modal = document.getElementById('new-map-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                const nameInput = document.getElementById('new-map-name');
-                if (nameInput) {
-                    nameInput.value = '';
-                    setTimeout(() => nameInput.focus(), 50);
-                }
-            }
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('new-map-name')?.focus(), 50);
         }
 
         function closeNewMapModal() {
             const modal = document.getElementById('new-map-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         }
 
-        function renderHostDropdownMenu(mapId, query = '') {
-            const menu = document.getElementById(`host-dropdown-menu-${mapId}`);
-            const map = state.maps[mapId];
-            if (!menu || !map) return;
+        function openHowToModal() {
+            const modal = document.getElementById('howto-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
-            const q = String(query || '').trim().toLowerCase();
-            const activeNames = new Set([
-                ...map.activeParty.map(p => p.name.toLowerCase()),
-                ...map.queue.map(item => item.name.toLowerCase())
-            ]);
+        function closeHowToModal() {
+            const modal = document.getElementById('howto-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            markHowToAsSeen();
+        }
 
-            const matches = state.roster
+        function openAdminMsgModal() {
+            const modal = document.getElementById('admin-msg-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('admin-msg-text')?.focus(), 50);
+        }
+
+        function closeAdminMsgModal() {
+            const modal = document.getElementById('admin-msg-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function getFilteredRosterForHost(queryText = '') {
+            const q = String(queryText || '').trim().toLowerCase();
+            return state.roster
                 .map(enrichRosterMember)
-                .filter(m => !q || m.name.toLowerCase().includes(q) || m.guild.toLowerCase().includes(q) || m.role.toLowerCase().includes(q))
-                .slice(0, 25);
+                .filter(m => !q || m.name.toLowerCase().includes(q) || m.guild.toLowerCase().includes(q) || m.role.toLowerCase().includes(q));
+        }
 
+        function renderHostDropdownMenu(mapId, queryText = '', forceOpen = false) {
+            const menu = document.getElementById(`host-dropdown-menu-${mapId}`);
+            if (!menu) return;
+            if (!forceOpen && menu.classList.contains('hidden')) return;
+
+            const matches = getFilteredRosterForHost(queryText);
             if (matches.length === 0) {
-                menu.innerHTML = `<div class="px-3.5 py-3 text-xs text-discord-subtle text-center">No matching roster member — press <strong>Add Member</strong> to add as custom IGN.</div>`;
-            } else {
-                menu.innerHTML = matches.map(m => {
-                    const g = GUILDS[m.guild] || GUILDS.Realm;
-                    const alreadyHere = activeNames.has(m.name.toLowerCase());
-                    return `
-                        <button type="button" data-action="pick-host-dropdown-item" data-map="${mapId}" data-ign="${escapeHtml(m.name)}" ${alreadyHere ? 'disabled' : ''} class="w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition ${
-                            alreadyHere
-                                ? 'opacity-45 cursor-not-allowed bg-discord-bg/40'
-                                : 'hover:bg-discord-hover cursor-pointer'
-                        }">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="font-bold text-xs text-white truncate">${escapeHtml(m.name)}</span>
-                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded border ${g.color} shrink-0">${escapeHtml(m.guild)}</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="text-[10px] text-discord-muted">${escapeHtml(m.role)}</span>
-                                <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-discord-bg text-amber-300 border border-discord-border">T${m.priorityTier}</span>
-                                ${alreadyHere ? '<span class="text-[9px] font-bold text-emerald-400">IN MAP</span>' : ''}
-                            </div>
-                        </button>
-                    `;
-                }).join('');
+                menu.innerHTML = `<div class="px-3 py-2.5 text-[11px] text-discord-subtle">No matching roster member found.</div>`;
+                menu.classList.remove('hidden');
+                return;
             }
+
+            menu.innerHTML = matches.slice(0, 18).map(m => {
+                const g = GUILDS[m.guild] || GUILDS.Realm;
+                return `
+                    <button type="button" data-action="pick-host-member" data-map="${mapId}" data-player="${escapeHtml(m.name)}" class="w-full px-3 py-2 text-left hover:bg-discord-hover flex items-center justify-between gap-2 text-xs transition cursor-pointer">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${escapeHtml(m.name)}</div>
+                            <div class="text-[10px] text-discord-subtle truncate">${escapeHtml(m.role)} • Tier ${m.priorityTier}</div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${g.color}">${escapeHtml(m.guild)}</span>
+                    </button>
+                `;
+            }).join('');
             menu.classList.remove('hidden');
         }
 
-        function closeAllHostDropdowns() {
-            document.querySelectorAll('[id^="host-dropdown-menu-"]').forEach(el => el.classList.add('hidden'));
+        function closeAllHostDropdowns(exceptMapId = null) {
+            document.querySelectorAll('[id^="host-dropdown-menu-"]').forEach(el => {
+                if (!exceptMapId || el.id !== `host-dropdown-menu-${exceptMapId}`) {
+                    el.classList.add('hidden');
+                }
+            });
         }
 
         document.addEventListener('click', (e) => {
@@ -4731,36 +4727,34 @@
                 closeAllHostDropdowns();
             }
 
-            const actionEl = e.target.closest('[data-action]');
-            if (!actionEl) return;
+            const btn = e.target.closest('[data-action]');
+            if (!btn) return;
 
-            const action = actionEl.getAttribute('data-action');
-            const mapId = actionEl.getAttribute('data-map');
-            const player = actionEl.getAttribute('data-player');
+            const action = btn.getAttribute('data-action');
+            const mapId = btn.getAttribute('data-map');
+            const player = btn.getAttribute('data-player');
 
             switch (action) {
-                case 'toggle-host-dropdown': {
-                    const menu = document.getElementById(`host-dropdown-menu-${mapId}`);
-                    const input = document.querySelector(`[data-host-search-input="${mapId}"]`);
-                    if (menu && !menu.classList.contains('hidden')) {
-                        menu.classList.add('hidden');
-                    } else {
-                        renderHostDropdownMenu(mapId, input ? input.value : '');
-                        if (input) input.focus();
-                    }
-                    break;
-                }
-                case 'pick-host-dropdown-item': {
-                    const ign = actionEl.getAttribute('data-ign');
-                    const input = document.querySelector(`[data-host-search-input="${mapId}"]`);
-                    if (input && ign) {
-                        input.value = ign;
-                    }
-                    closeAllHostDropdowns();
-                    break;
-                }
                 case 'select-tab':
-                    selectTab(actionEl.getAttribute('data-tab'));
+                    selectTab(btn.getAttribute('data-tab'));
+                    break;
+                case 'toggle-chat-drawer':
+                    toggleChatDrawer();
+                    break;
+                case 'open-auth-modal':
+                    openAuthModal();
+                    break;
+                case 'close-auth-modal':
+                    closeAuthModal();
+                    break;
+                case 'lock-staff-session':
+                    lockStaffSession();
+                    break;
+                case 'open-guest-modal':
+                    openGuestModal(mapId || '');
+                    break;
+                case 'close-guest-modal':
+                    closeGuestModal();
                     break;
                 case 'open-new-map-modal':
                     openNewMapModal();
@@ -4784,47 +4778,44 @@
                 case 'close-admin-msg-modal':
                     closeAdminMsgModal();
                     break;
-                case 'toggle-tz':
-                    setTimezone(state.timezone === 'UTC' ? 'America/Los_Angeles' : 'UTC');
+                case 'toggle-inbox-status':
+                    toggleAdminMessageStatus(btn.getAttribute('data-msg-id'));
                     break;
-                case 'toggle-chat-drawer':
-                    toggleChatDrawer();
+                case 'delete-inbox-msg':
+                    deleteAdminMessage(btn.getAttribute('data-msg-id'));
                     break;
+                case 'toggle-host-dropdown': {
+                    const menu = document.getElementById(`host-dropdown-menu-${mapId}`);
+                    const input = document.querySelector(`[data-host-search-input="${mapId}"]`);
+                    const willOpen = menu ? menu.classList.contains('hidden') : true;
+                    closeAllHostDropdowns(mapId);
+                    if (willOpen) {
+                        renderHostDropdownMenu(mapId, input ? input.value : '', true);
+                    } else if (menu) {
+                        menu.classList.add('hidden');
+                    }
+                    break;
+                }
+                case 'pick-host-member': {
+                    const input = document.querySelector(`[data-host-search-input="${mapId}"]`);
+                    if (input) {
+                        input.value = player || '';
+                        input.focus();
+                    }
+                    closeAllHostDropdowns();
+                    break;
+                }
                 case 'toggle-sound':
                     toggleSound();
                     break;
-                case 'open-auth-modal':
-                    openAuthModal();
-                    break;
-                case 'close-auth-modal':
-                    closeAuthModal();
-                    break;
-                case 'open-guest-modal':
-                    openGuestModal('');
-                    break;
-                case 'close-guest-modal':
-                    closeGuestModal();
-                    break;
-                case 'lock-staff-session':
-                    lockStaffSession();
-                    break;
-                case 'export-json':
-                    exportStateJSON();
-                    break;
-                case 'reset-data':
-                    openResetModal();
-                    break;
-                case 'close-reset-modal':
-                    closeResetModal();
-                    break;
-                case 'confirm-reset-data':
-                    confirmResetData();
+                case 'ack-rules':
+                    toggleRulesAck();
                     break;
                 case 'join-queue':
                     joinQueue(mapId);
                     break;
                 case 'leave-queue':
-                    leaveQueue(mapId, player);
+                    leaveQueue(mapId, player || null);
                     break;
                 case 'toggle-afk':
                     toggleAfk(mapId);
@@ -4832,9 +4823,11 @@
                 case 'leave-party':
                     leaveActiveParty(mapId, player);
                     break;
-                case 'adjust-timer':
-                    adjustPartyTimer(mapId, player, parseInt(actionEl.getAttribute('data-delta'), 10));
+                case 'adjust-timer': {
+                    const delta = parseInt(btn.getAttribute('data-delta') || '0', 10);
+                    adjustPartyTimer(mapId, player, delta);
                     break;
+                }
                 case 'ping-user':
                     pingQueuedUser(mapId, player);
                     break;
@@ -4853,150 +4846,118 @@
                 case 'admin-boost':
                     adminBoostQueue(mapId, player);
                     break;
-                case 'toggle-audit-log':
-                    state.auditLogOpen = !state.auditLogOpen;
-                    saveState();
-                    renderActiveView();
-                    break;
                 case 'toggle-add-member':
                     state.rosterFilter.showAddForm = !state.rosterFilter.showAddForm;
                     renderRosterView();
                     break;
                 case 'filter-roster-guild':
-                    state.rosterFilter.guild = actionEl.getAttribute('data-guild');
+                    state.rosterFilter.guild = btn.getAttribute('data-guild');
                     renderRosterView();
-                    break;
-                case 'remove-roster-member':
-                    removeRosterMember(player);
                     break;
                 case 'toggle-roster-ack':
                     toggleRosterMemberAck(player);
                     break;
-                case 'toggle-rules-ack':
-                    toggleRulesAck();
-                    break;
-                case 'toggle-msg-status':
-                    toggleAdminMessageStatus(actionEl.getAttribute('data-msg-id'));
-                    break;
-                case 'delete-admin-msg':
-                    deleteAdminMessage(actionEl.getAttribute('data-msg-id'));
-                    break;
-                case 'approve-guest-link': {
-                    const gCode = actionEl.getAttribute('data-guest-code');
-                    const targetMember = actionEl.getAttribute('data-player');
-                    const actor = getCurrentUser();
-                    const perms = getPermissions(actor);
-                    const memberObj = state.roster.find(r => r.name.toLowerCase() === String(targetMember || '').toLowerCase());
-                    if (memberObj && !perms.canEditRosterForGuild(memberObj.guild)) {
-                        showToast('Permission Denied', `You can only approve guest links for ${actor.guild} members.`, 'red');
-                        break;
-                    }
-                    if (linkGuestCodeToRoster(gCode, targetMember)) {
+                case 'approve-guest-link':
+                    if (linkGuestCodeToRoster(btn.getAttribute('data-guest-code'), player)) {
                         renderAll();
                     }
                     break;
-                }
                 case 'reject-guest-link':
-                    rejectGuestLinkRequest(actionEl.getAttribute('data-guest-code'));
+                    rejectGuestLinkRequest(btn.getAttribute('data-guest-code'));
                     break;
-                case 'clear-guest-link': {
-                    const gCode = actionEl.getAttribute('data-guest-code');
-                    if (linkGuestCodeToRoster(gCode, '')) {
+                case 'clear-guest-link':
+                    if (linkGuestCodeToRoster(btn.getAttribute('data-guest-code'), '')) {
                         renderAll();
                     }
                     break;
-                }
                 case 'remove-guest-record':
-                    removeGuestRecord(actionEl.getAttribute('data-guest-code'));
+                    removeGuestRecord(btn.getAttribute('data-guest-code'));
                     break;
+                case 'remove-roster-member':
+                    removeRosterMember(player);
+                    break;
+                case 'export-json':
+                    exportStateJSON();
+                    break;
+                case 'reset-data':
+                    openResetModal();
+                    break;
+                case 'close-reset-modal':
+                    closeResetModal();
+                    break;
+                case 'confirm-reset-data':
+                    confirmResetData();
+                    break;
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            const target = e.target;
+            if (!target) return;
+
+            if (target.id === 'tz-select') {
+                setTimezone(target.value);
+                return;
+            }
+            if (target.id === 'roster-role-filter') {
+                state.rosterFilter.role = target.value;
+                renderRosterView();
+                return;
+            }
+            if (target.hasAttribute('data-roster-role-select')) {
+                updateRosterMemberRole(target.getAttribute('data-roster-role-select'), target.value);
+                return;
+            }
+            if (target.hasAttribute('data-roster-perm-select')) {
+                updateRosterMemberPermTier(target.getAttribute('data-roster-perm-select'), target.value);
+                return;
+            }
+            if (target.hasAttribute('data-roster-guest-input')) {
+                const memberName = target.getAttribute('data-roster-guest-input');
+                const guestTagVal = target.value.trim();
+                if (linkGuestCodeToRoster(guestTagVal, guestTagVal ? memberName : '')) {
+                    renderAll();
+                } else {
+                    renderRosterView();
+                }
+                return;
+            }
+            if (target.hasAttribute('data-roster-notes-input')) {
+                updateRosterMemberNotes(target.getAttribute('data-roster-notes-input'), target.value);
+                return;
+            }
+            if (target.id === 'import-json-input' && target.files && target.files[0]) {
+                importStateJSON(target.files[0]);
+                target.value = '';
+            }
+        });
+
+        document.addEventListener('input', (e) => {
+            const target = e.target;
+            if (!target) return;
+            if (target.id === 'roster-search-input') {
+                state.rosterFilter.search = target.value;
+                renderRosterView();
+            } else if (target.hasAttribute('data-host-search-input')) {
+                const mId = target.getAttribute('data-host-search-input');
+                renderHostDropdownMenu(mId, target.value, true);
+            }
+        });
+
+        document.addEventListener('focusin', (e) => {
+            const target = e.target;
+            if (target && target.hasAttribute('data-host-search-input')) {
+                const mId = target.getAttribute('data-host-search-input');
+                closeAllHostDropdowns(mId);
+                renderHostDropdownMenu(mId, target.value, true);
             }
         });
 
         document.addEventListener('submit', async (e) => {
             const form = e.target;
-            if (form.id === 'staff-auth-form') {
-                e.preventDefault();
-                const input = document.getElementById('staff-passcode-input');
-                const ok = await authenticateStaffPasscode(input ? input.value : '');
-                if (ok) closeAuthModal();
-            } else if (form.id === 'admin-msg-form') {
-                e.preventDefault();
-                const topicEl = document.getElementById('admin-msg-topic');
-                const textEl = document.getElementById('admin-msg-text');
-                sendAdminQuestion(topicEl ? topicEl.value : 'Question', textEl ? textEl.value : '');
-                closeAdminMsgModal();
-            } else if (form.id === 'new-map-form') {
-                e.preventDefault();
-                if (handleCreateNewMap(form)) {
-                    closeNewMapModal();
-                }
-            } else if (form.hasAttribute('data-leadership-form')) {
-                e.preventDefault();
-                const mapId = form.getAttribute('data-leadership-form');
-                const leadershipType = form.getAttribute('data-leadership-type');
-                const selectEl = form.querySelector('select[name="holderIgn"]');
-                if (selectEl && selectEl.value) {
-                    assignMapLeadership(mapId, leadershipType, selectEl.value);
-                }
-            } else if (form.hasAttribute('data-leadership-note-form')) {
-                e.preventDefault();
-                const mapId = form.getAttribute('data-leadership-note-form');
-                const leadershipType = form.getAttribute('data-leadership-type');
-                const noteInput = form.querySelector('input[name="noteText"]');
-                updateMapLeadershipNote(mapId, leadershipType, noteInput ? noteInput.value : '');
-            } else if (form.hasAttribute('data-inbox-reply-form')) {
-                e.preventDefault();
-                const msgId = form.getAttribute('data-inbox-reply-form');
-                const replyInput = form.querySelector('input[name="replyText"]');
-                if (replyInput && replyInput.value.trim()) {
-                    replyToAdminMessage(msgId, replyInput.value);
-                }
-            } else if (form.id === 'set-verifier-form') {
-                e.preventDefault();
-                const sel = form.querySelector('select[name="verifierIgn"]');
-                if (sel && sel.value) {
-                    setGuestVerifierIgn(sel.value);
-                }
-            } else if (form.hasAttribute('data-guest-quick-link-form')) {
-                e.preventDefault();
-                const gCode = form.getAttribute('data-guest-quick-link-form');
-                const sel = form.querySelector('select[name="rosterTarget"]');
-                const actor = getCurrentUser();
-                const perms = getPermissions(actor);
-                if (!sel || !sel.value) return;
-                const memberObj = state.roster.find(r => r.name.toLowerCase() === sel.value.toLowerCase());
-                if (memberObj && !perms.canEditRosterForGuild(memberObj.guild)) {
-                    showToast('Scoped Roster Lock', `Alliance Admins can only link guests to ${actor.guild} members.`, 'red');
-                    return;
-                }
-                if (linkGuestCodeToRoster(gCode, sel.value)) {
-                    renderAll();
-                }
-            } else if (form.id === 'guest-ign-form') {
-                e.preventDefault();
-                const ignInput = document.getElementById('guest-ign-input');
-                const mapInput = document.getElementById('guest-pending-map-id');
-                const linkSelect = document.getElementById('guest-link-roster-select');
-                const pendingMapId = mapInput ? mapInput.value : '';
-                const linkedRosterIgn = linkSelect ? linkSelect.value : '';
-                const rawIgnVal = ignInput && ignInput.value.trim() ? ignInput.value.trim() : linkedRosterIgn;
-                const profile = createOrUpdateGuestProfile(rawIgnVal, linkedRosterIgn);
-                if (profile) {
-                    closeGuestModal();
-                    renderAll();
-                    const verifier = state.guestVerifierIgn || 'Moonboi';
-                    if (profile.linkedRosterName) {
-                        showToast(`Verified ${profile.guestCode}`, `Welcome back ${profile.displayName}!`, 'green');
-                    } else if (profile.pendingRosterName) {
-                        showToast(`Verification Pending (${profile.guestCode})`, `Whisper ${verifier} in-game with "${profile.guestCode}" to verify link to ${profile.pendingRosterName}.`, 'yellow');
-                    } else {
-                        showToast(`Assigned ${profile.guestCode}`, `Welcome ${profile.displayName}!`, 'green');
-                    }
-                    if (pendingMapId) {
-                        joinQueue(pendingMapId);
-                    }
-                }
-            } else if (form.id === 'slash-form') {
+            if (!form) return;
+
+            if (form.id === 'slash-form') {
                 e.preventDefault();
                 const input = document.getElementById('slash-input');
                 if (input && input.value.trim()) {
@@ -5006,95 +4967,157 @@
             } else if (form.id === 'add-member-form') {
                 e.preventDefault();
                 handleAddRosterMember(form);
-            } else if (form.hasAttribute('data-host-add-form')) {
+            } else if (form.id === 'staff-auth-form') {
                 e.preventDefault();
-                const mapId = form.getAttribute('data-host-add-form');
-                const ignInput = form.querySelector('input[name="memberIgn"]');
-                const destSelect = form.querySelector('select[name="targetDest"]');
-                if (ignInput && ignInput.value.trim()) {
-                    joinQueue(mapId, ignInput.value.trim(), destSelect && destSelect.value === 'party');
-                    ignInput.value = '';
-                    closeAllHostDropdowns();
+                const input = document.getElementById('staff-passcode-input');
+                if (input && input.value.trim()) {
+                    const ok = await authenticateStaffPasscode(input.value);
+                    if (ok) {
+                        input.value = '';
+                        closeAuthModal();
+                    }
                 }
-            }
-        });
-
-        document.addEventListener('focusin', (e) => {
-            if (e.target.hasAttribute('data-host-search-input')) {
-                const mapId = e.target.getAttribute('data-host-search-input');
-                renderHostDropdownMenu(mapId, e.target.value);
-            }
-        });
-
-        document.addEventListener('input', (e) => {
-            if (e.target.hasAttribute('data-host-search-input')) {
-                const mapId = e.target.getAttribute('data-host-search-input');
-                renderHostDropdownMenu(mapId, e.target.value);
-            } else if (e.target.id === 'roster-search-input') {
-                const cursorPos = e.target.selectionStart;
-                state.rosterFilter.search = e.target.value;
-                renderRosterView();
-                const freshInput = document.getElementById('roster-search-input');
-                if (freshInput) {
-                    freshInput.focus();
-                    freshInput.setSelectionRange(cursorPos, cursorPos);
+            } else if (form.id === 'guest-ign-form') {
+                e.preventDefault();
+                const ignInput = document.getElementById('guest-ign-input');
+                const linkSelect = document.getElementById('guest-link-roster-select');
+                const pendingMapInput = document.getElementById('guest-pending-map-id');
+                const rawIgn = ignInput ? ignInput.value.trim() : '';
+                const linkedRoster = linkSelect ? linkSelect.value.trim() : '';
+                if (!rawIgn && !linkedRoster) return;
+                const guest = createOrUpdateGuestProfile(rawIgn, linkedRoster);
+                const pendingMap = pendingMapInput ? pendingMapInput.value : '';
+                closeGuestModal();
+                if (guest) {
+                    if (linkedRoster && !state.guestLinks?.[guest.guestCode]) {
+                        showToast(
+                            `${guest.guestCode} • Verification Pending`,
+                            `Whisper ${state.guestVerifierIgn || 'Moonboi'} in-game with ${guest.guestCode} to verify your link to ${linkedRoster}.`,
+                            'yellow'
+                        );
+                    } else {
+                        showToast(`Guest Tag Assigned: ${guest.guestCode}`, `Playing as ${guest.displayName}.`, 'green');
+                    }
                 }
-            }
-        });
-
-        document.addEventListener('change', (e) => {
-            if (e.target.id === 'tz-select') {
-                setTimezone(e.target.value);
-            } else if (e.target.id === 'roster-role-filter') {
-                state.rosterFilter.role = e.target.value;
-                renderRosterView();
-            } else if (e.target.hasAttribute('data-roster-role-select')) {
-                updateRosterMemberRole(e.target.getAttribute('data-roster-role-select'), e.target.value);
-            } else if (e.target.hasAttribute('data-roster-perm-select')) {
-                updateRosterMemberPermTier(e.target.getAttribute('data-roster-perm-select'), e.target.value);
-            } else if (e.target.hasAttribute('data-roster-notes-input')) {
-                updateRosterMemberNotes(e.target.getAttribute('data-roster-notes-input'), e.target.value);
-            } else if (e.target.hasAttribute('data-roster-guest-input')) {
-                const targetMemberName = e.target.getAttribute('data-roster-guest-input');
-                const actor = getCurrentUser();
-                const perms = getPermissions(actor);
-                const targetMember = state.roster.find(r => r.name.toLowerCase() === targetMemberName.toLowerCase());
-                if (targetMember && !perms.canEditRosterForGuild(targetMember.guild)) {
-                    showToast('Scoped Roster Lock', `Alliance Admins can only link guests for ${actor.guild} members.`, 'red');
-                    renderRosterView();
-                    return;
+                if (pendingMap) {
+                    joinQueue(pendingMap);
+                } else {
+                    renderAll();
                 }
-                const val = e.target.value.trim();
-                if (!val) {
-                    if (targetMember?.linkedGuestCode) {
-                        linkGuestCodeToRoster(targetMember.linkedGuestCode, '');
+            } else if (form.id === 'new-map-form') {
+                e.preventDefault();
+                if (handleCreateNewMap(form)) {
+                    form.reset();
+                    closeNewMapModal();
+                }
+            } else if (form.id === 'admin-msg-form') {
+                e.preventDefault();
+                const topicEl = document.getElementById('admin-msg-topic');
+                const textEl = document.getElementById('admin-msg-text');
+                if (textEl && textEl.value.trim()) {
+                    sendAdminQuestion(topicEl ? topicEl.value : 'Queue / Rules Question', textEl.value);
+                    textEl.value = '';
+                    closeAdminMsgModal();
+                }
+            } else if (form.hasAttribute('data-inbox-reply-form')) {
+                e.preventDefault();
+                const msgId = form.getAttribute('data-inbox-reply-form');
+                const input = form.querySelector('input[name="replyText"]');
+                if (input && input.value.trim()) {
+                    replyToAdminMessage(msgId, input.value);
+                    input.value = '';
+                }
+            } else if (form.hasAttribute('data-guest-quick-link-form')) {
+                e.preventDefault();
+                const gCode = form.getAttribute('data-guest-quick-link-form');
+                const sel = form.querySelector('select[name="rosterTarget"]');
+                if (sel && sel.value) {
+                    if (linkGuestCodeToRoster(gCode, sel.value)) {
                         renderAll();
                     }
-                } else {
-                    const ok = linkGuestCodeToRoster(val, targetMemberName);
-                    if (ok) renderAll();
-                    else renderRosterView();
                 }
-            } else if (e.target.id === 'import-json-input' && e.target.files && e.target.files[0]) {
-                importStateJSON(e.target.files[0]);
-                e.target.value = '';
+            } else if (form.id === 'set-verifier-form') {
+                e.preventDefault();
+                const sel = form.querySelector('select[name="verifierIgn"]');
+                if (sel && sel.value) {
+                    setGuestVerifierIgn(sel.value);
+                }
+            } else if (form.hasAttribute('data-leadership-form')) {
+                e.preventDefault();
+                const mId = form.getAttribute('data-leadership-form');
+                const lType = form.getAttribute('data-leadership-type');
+                const select = form.querySelector('select[name="holderIgn"]');
+                if (select && select.value) {
+                    assignMapLeadership(mId, lType, select.value);
+                }
+            } else if (form.hasAttribute('data-leadership-note-form')) {
+                e.preventDefault();
+                const mId = form.getAttribute('data-leadership-form');
+                const lType = form.getAttribute('data-leadership-type');
+                const noteInput = form.querySelector('input[name="noteText"]');
+                if (noteInput) {
+                    updateMapLeadershipNote(mId, lType, noteInput.value);
+                }
+            } else if (form.hasAttribute('data-host-add-form')) {
+                e.preventDefault();
+                const mId = form.getAttribute('data-host-add-form');
+                const ignInput = form.querySelector('input[name="memberIgn"]');
+                const destSelect = form.querySelector('select[name="targetDest"]');
+                const rawIgn = ignInput ? ignInput.value.trim() : '';
+                if (!rawIgn) return;
+                const toParty = destSelect ? destSelect.value === 'party' : false;
+                joinQueue(mId, rawIgn, toParty);
+                if (ignInput) ignInput.value = '';
             }
         });
 
-        // Boot application immediately and start 1-second live timer loop
+        // ==========================================
+        // 8. INITIALIZATION
+        // ==========================================
         function initApp() {
-            renderAll();
-            if (!hasUserSeenHowTo()) {
-                openHowToModal();
+            const nowMs = Date.now();
+            Object.values(state.maps).forEach(map => {
+                map.activeParty.forEach(p => {
+                    if (!p.startedAt) {
+                        p.startedAt = nowMs - ((p.elapsedSeconds || 0) * 1000);
+                    }
+                    p.elapsedSeconds = getSessionElapsedSeconds(p, nowMs);
+                    p.capAlerted = p.elapsedSeconds >= p.maxSeconds;
+                });
+                map.queue.forEach(q => {
+                    if (!q.queuedAt) {
+                        q.queuedAt = nowMs - ((q.waitedSeconds || 0) * 1000);
+                    }
+                    q.waitedSeconds = getQueueElapsedSeconds(q, nowMs);
+                    if (q.pingExpiresAt && q.pingExpiresAt <= nowMs) {
+                        q.pingedAt = null;
+                        q.pingExpiresAt = null;
+                        q.pingedBy = null;
+                        if (q.status === 'pinged') q.status = 'waiting';
+                    }
+                });
+            });
+
+            if (state.activePing && state.activePing.expiresAt) {
+                state.activePing.secondsLeft = Math.max(0, Math.ceil((state.activePing.expiresAt - nowMs) / 1000));
+                if (state.activePing.secondsLeft <= 0) {
+                    state.activePing = null;
+                }
             }
+
+            renderAll();
             setInterval(tickOneSecond, 1000);
+
+            if (!hasUserSeenHowTo()) {
+                setTimeout(() => {
+                    if (!hasUserSeenHowTo()) {
+                        openHowToModal();
+                    }
+                }, 250);
+            }
         }
 
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initApp);
-        } else {
-            initApp();
-        }
+        initApp();
     </script>
 </body>
 </html>
