@@ -10,8 +10,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Font Awesome for crisp gaming/UI icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-	<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-	<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -985,77 +983,6 @@
         }
 
         let state = loadState();
-		
-		const firebaseConfig = {
-		  apiKey: "AIzaSyB0UIt5MRSl3t3-6Q1CbHE4HI6SnTMNNZ0",
-		  authDomain: "msc-sydskneesdemo.firebaseapp.com",
-		  databaseURL: "https://msc-sydskneesdemo-default-rtdb.firebaseio.com",
-		  projectId: "msc-sydskneesdemo",
-		  storageBucket: "msc-sydskneesdemo.firebasestorage.app",
-		  messagingSenderId: "1027148694562",
-		  appId: "1:1027148694562:web:f0e6195b0e6267374bb67b",
-		  measurementId: "G-9FWQFHZ2EE"
-		};
-		
-		firebase.initializeApp(firebaseConfig);
-		const dbRef = firebase.database().ref("allianceMapQueue/liveState");
-		const CLIENT_ID = "client_" + Math.random().toString(36).slice(2, 10);
-		let isApplyingRemoteState = false;
-
-		const SHARED_KEYS = [
-		  "usedGuestIds",
-		  "guestVerifierIgn",
-		  "pendingGuestLinks",
-		  "guestLinks",
-		  "baseRulesAckCount",
-		  "rulesAckedBy",
-		  "roster",
-		  "maps",
-		  "adminMessages",
-		  "activePing",
-		  "activityLog"
-		];
-
-		function extractSharedState(src) {
-		  const out = {};
-		  SHARED_KEYS.forEach((k) => {
-			if (src[k] !== undefined) out[k] = src[k];
-		  });
-		  return out;
-		}
-
-		function saveLocalOnly() {
-		  try {
-			state.lastTickTimestamp = Date.now();
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-		  } catch (e) {}
-		}
-
-		const originalSaveState = saveState;
-		saveState = function () {
-		  originalSaveState();
-		  if (isApplyingRemoteState) return;
-		  dbRef.set({
-			...extractSharedState(state),
-			_meta: { senderId: CLIENT_ID, updatedAt: Date.now() }
-		  });
-		};
-
-		dbRef.on("value", (snap) => {
-		  const remote = snap.val();
-		  if (!remote || !remote.maps) return;
-		  if (remote._meta && remote._meta.senderId === CLIENT_ID) return;
-
-		  isApplyingRemoteState = true;
-		  SHARED_KEYS.forEach((k) => {
-			if (remote[k] !== undefined) {
-			  state[k] = remote[k];
-			}
-		  });
-		  saveLocalOnly();
-		  renderAll();
-		  isApplyingRemoteState = false;
-		});
 
         function saveState() {
             try {
