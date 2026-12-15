@@ -110,16 +110,16 @@
                     <p class="text-xs text-discord-muted hidden sm:block">Interactive Demo • Multi-Alliance Rotation Tracker • Realm × Kyoukai × Rare × Night</p>
                 </div>
             </div>
-
-            <!-- Center/Right Controls: Signed-In User, Live Clock & Persistence -->
+            <!-- Center/Right Controls: Staff Auth Status, Live Clock & Persistence -->
             <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 ml-auto">
-                <!-- Signed-In User Selector 
+                <!-- Staff / Admin Access Pill & Login/Lock Button -->
                 <div class="flex items-center gap-2 bg-discord-bg px-2.5 py-1.5 rounded-xl border border-discord-border">
-                    <span class="text-[11px] font-semibold text-discord-subtle hidden md:inline">Signed in as:</span>
-                    <select id="user-selector" class="bg-discord-card text-white text-xs font-semibold rounded-lg px-2.5 py-1 border border-discord-border focus:outline-none focus:border-discord-blurple cursor-pointer">-->
-                        <!-- Populated via JS -->
-                    </select>
+                    <span id="current-user-name" class="text-xs font-bold text-white">Guest Member</span>
                     <span id="current-user-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
+                    <button id="staff-auth-btn" data-action="open-auth-modal" class="px-2.5 py-1 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-key text-[10px]"></i>
+                        <span>Admin Login</span>
+                    </button>
                 </div>
 
                 <!-- Live UTC / PT Toggle + Ticking Clock -->
@@ -167,10 +167,10 @@
                 <div class="mt-3 pt-3 border-t border-discord-border/60 space-y-1.5">
                     <button data-action="select-tab" data-tab="roster" id="tab-roster" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
                         <span class="flex items-center gap-2.5">
-                            <i class="fa-solid fa-users text-sky-400 w-4 text-center"></i>
+                            <i id="roster-tab-icon" class="fa-solid fa-lock text-rose-400 w-4 text-center"></i>
                             <span>#alliance-roster</span>
                         </span>
-                        <span id="roster-tab-count" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold">61</span>
+                        <span id="roster-tab-count" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold">LOCKED</span>
                     </button>
                     <button data-action="select-tab" data-tab="rules" id="tab-rules" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
                         <span class="flex items-center gap-2.5">
@@ -288,12 +288,86 @@
         </div>
     </div>
 
+    <!-- Secret Admin / Staff Passcode Modal -->
+    <div id="auth-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-discord-sidebar border border-discord-border rounded-2xl max-w-md w-full p-5 shadow-2xl animate-slide-in">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-discord-blurple/20 text-discord-blurple flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Staff & Admin Verification</h3>
+                        <p class="text-xs text-discord-muted">Enter a secret passcode to unlock host or admin controls</p>
+                    </div>
+                </div>
+                <button data-action="close-auth-modal" class="text-discord-muted hover:text-white p-1 transition cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="staff-auth-form" class="space-y-3 mt-4">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-discord-subtle mb-1">Secret Passcode</label>
+                    <input id="staff-passcode-input" type="password" required placeholder="Enter staff or admin secret passcode..." class="w-full bg-discord-bg border border-discord-border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
+                </div>
+
+                <p class="text-[11px] text-discord-subtle leading-relaxed">
+                    Authorized Realm Admins, Realm Map Hosts, and Alliance Admins only. Contact a Realm Admin if you need staff credentials.
+                </p>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" data-action="close-auth-modal" class="px-3.5 py-2 rounded-xl bg-discord-card hover:bg-discord-hover text-xs font-semibold text-discord-muted hover:text-white transition cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition cursor-pointer">
+                        Unlock Permissions
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Application Logic -->
     <script>
         // ==========================================
-        // 1. STORAGE KEY, PERMISSIONS & ROSTER METADATA
+        // 1. STORAGE KEY, SALTED CRYPTOGRAPHIC HASHES & ROSTER METADATA
         // ==========================================
-        const STORAGE_KEY = 'alliance_map_queue_v3';
+        const STORAGE_KEY = 'alliance_map_queue_v4';
+        const AUTH_SALT = 'AMQ26:';
+
+        // Salted 4-lane prime-modulus digests — zero plaintext passwords in HTML/JS
+        const STAFF_PASSCODE_HASHES = {
+            '6d82072238dee680': 'Moonboi',
+            '899a81f8a4bfc44d': 'itztangy',
+            '8942811aa30dc253': 'AncientPanda',
+            '619fd2829c48a9a4': 'Kenki',
+            '6e710b6945cd013c': 'Desillias'
+        };
+
+        function hashPasscode(raw) {
+            const input = AUTH_SALT + String(raw || '').trim();
+            let s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+            for (let i = 0; i < input.length; i++) {
+                const c = input.charCodeAt(i);
+                s1 = (s1 + c * (i + 17)) % 65521;
+                s2 = (s2 + c * ((i + 31) * 3)) % 65519;
+                s3 = (s3 + c * ((i + 43) * 7)) % 65497;
+                s4 = (s4 + c * ((i + 59) * 11)) % 65479;
+            }
+            return [s1, s2, s3, s4]
+                .map(n => n.toString(16).padStart(4, '0'))
+                .join('');
+        }
+
+        const GUEST_PROFILE = {
+            name: 'Guest Member',
+            role: 'Member',
+            notes: 'Public Viewer',
+            guild: 'Realm',
+            permTier: 'member',
+            isAdmin: false
+        };
 
         const GUILDS = {
             Realm:   { name: 'Realm',   color: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       dot: 'bg-sky-400',    tier: 1 },
@@ -382,7 +456,6 @@
             { name: 'Desillias', role: 'Party Lead', notes: 'Night Lead', guild: 'Night', permTier: 'alliance_admin' },
             { name: 'apriori', role: 'Member', notes: '', guild: 'Night', permTier: 'member' },
             // Realm Guild (27)
-			{ name: 'Tunas', role: 'Party Lead', notes: 'Realm GM', guild: 'Realm', permTier: 'alliance_admin', isAdmin: true },
             { name: 'Moonboi', role: 'Map Manager', notes: 'Realm Admin', guild: 'Realm', permTier: 'realm_admin', isAdmin: true },
             { name: 'itztangy', role: 'Party Lead', notes: 'Map Host', guild: 'Realm', permTier: 'realm_host' },
             { name: 'Breez', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
@@ -404,12 +477,12 @@
             { name: 'Meipeul', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'Mikaz', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'Mongol', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
+            { name: 'Tunas', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'movement', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'REFiEX', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'stratagem', role: 'War Cert Member', notes: 'Map Host', guild: 'Realm', permTier: 'realm_host' },
             { name: 'tobi', role: 'Party Lead', notes: '', guild: 'Realm', permTier: 'member' },
             { name: 'trig3r', role: 'War Cert Member', notes: '', guild: 'Realm', permTier: 'member' }
-			
         ];
 
         // ==========================================
@@ -429,6 +502,7 @@
                 isRealmHost,
                 isAllianceAdmin,
                 canManageMaps,        // Add/remove members to party/queue, bell ping, pull #1, rotate slots
+                canViewRoster: canManageMaps,
                 canBoostPriority: isRealmAdmin,
                 canAdjustTimers: isRealmAdmin || isRealmHost,
                 canEditGlobalRules: isRealmAdmin,
@@ -477,187 +551,135 @@
         function buildDefaultState() {
             const now = Date.now();
             const defaultState = {
-                currentUserId: 'itztangy',
+                authenticatedStaffId: null,
                 activeTab: 'dsg3',
                 useUTC: false,
                 soundEnabled: true,
-                auditLogOpen: true,
-                lastTickTimestamp: now,
-                activePing: null,
-                rulesAckedBy: ['itztangy', 'Simo', 'Tunas', 'Shelley', 'Moonboi', 'AncientPanda'],
+                auditLogOpen: false,
                 baseRulesAckCount: 147,
-                roster: INITIAL_ROSTER.map(r => ({
-                    ...r,
-                    permTier: r.permTier || (r.isAdmin ? 'realm_admin' : 'member'),
-                    isAdmin: r.permTier === 'realm_admin'
-                })),
+                rulesAckedBy: ['Moonboi', 'itztangy', 'Simo', 'Tunas', 'Shelley'],
                 rosterFilter: {
                     search: '',
                     guild: 'ALL',
                     role: 'ALL',
                     showAddForm: false
                 },
+                roster: JSON.parse(JSON.stringify(INITIAL_ROSTER)),
                 maps: {
                     dsg3: {
                         id: 'dsg3',
-                        channelTag: '#dsg3-queue',
                         name: 'Sleepy Dungeon 3',
+                        channelTag: '#dsg3-queue',
                         channelNum: 22,
                         minLevel: '53+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'Tunas', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 20088000, elapsedSeconds: 20088, maxSeconds: 28800, capAlerted: false },
-                            { name: 'movement', guild: 'Realm', role: 'War Cert Member', priority: true, startedAt: now - 16155000, elapsedSeconds: 16155, maxSeconds: 28800, capAlerted: false },
-                            { name: 'itztangy', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 9570000, elapsedSeconds: 9570, maxSeconds: 28800, capAlerted: false },
-                            { name: 'Shelley', guild: 'Kyoukai', role: 'War Cert Member', priority: false, startedAt: now - 11505000, elapsedSeconds: 11505, maxSeconds: 14400, capAlerted: false },
-                            { name: 'Sinsenza', guild: 'Kyoukai', role: 'Party Lead', priority: false, startedAt: now - 17382000, elapsedSeconds: 17382, maxSeconds: 28800, capAlerted: false }
+                            { name: 'Tunas', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - (6 * 3600 + 25 * 60) * 1000, elapsedSeconds: 6 * 3600 + 25 * 60, maxSeconds: 8 * 3600, capAlerted: false },
+                            { name: 'movement', guild: 'Realm', role: 'War Cert Member', priority: true, startedAt: now - (3 * 3600 + 18 * 60) * 1000, elapsedSeconds: 3 * 3600 + 18 * 60, maxSeconds: 4 * 3600, capAlerted: false },
+                            { name: 'ItzTangy', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - (4 * 3600 + 10 * 60) * 1000, elapsedSeconds: 4 * 3600 + 10 * 60, maxSeconds: 8 * 3600, capAlerted: false },
+                            { name: 'Shelley', guild: 'Kyoukai', role: 'War Cert Member', priority: false, startedAt: now - (2 * 3600 + 40 * 60) * 1000, elapsedSeconds: 2 * 3600 + 40 * 60, maxSeconds: 4 * 3600, capAlerted: false },
+                            { name: 'Sinsenza', guild: 'Kyoukai', role: 'Party Lead', priority: false, startedAt: now - (1 * 3600 + 45 * 60) * 1000, elapsedSeconds: 1 * 3600 + 45 * 60, maxSeconds: 8 * 3600, capAlerted: false }
                         ],
                         queue: [
-                            { name: 'apriori', guild: 'Night', role: 'Member', tier: 3, queuedAt: now - 40462000, waitedSeconds: 40462, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
-                            { name: 'K3v1n', guild: 'Kyoukai', role: 'Party Lead', tier: 1, queuedAt: now - 2520000, waitedSeconds: 2520, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
-                            { name: 'Jeazard', guild: 'Realm', role: 'Party Lead', tier: 1, queuedAt: now - 1500000, waitedSeconds: 1500, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
-                            { name: 'aMoodieChing', guild: 'Kyoukai', role: 'War Cert Member', tier: 2, queuedAt: now - 840000, waitedSeconds: 840, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null }
+                            { name: 'K3v1n', guild: 'Kyoukai', role: 'Party Lead', tier: 1, queuedAt: now - 38 * 60 * 1000, waitedSeconds: 38 * 60, status: 'waiting', addedBy: null, pingedAt: null, pingExpiresAt: null, pingedBy: null },
+                            { name: 'apriori', guild: 'Night', role: 'Member', tier: 3, queuedAt: now - 11 * 3600 * 1000, waitedSeconds: 11 * 3600, status: 'waiting', addedBy: null, pingedAt: null, pingExpiresAt: null, pingedBy: null }
                         ]
                     },
                     tomb: {
                         id: 'tomb',
+                        name: 'Lost Tomb Corridor',
                         channelTag: '#tomb-queue',
-                        name: 'Tomb of the Ancestors',
                         channelNum: 14,
                         minLevel: '70+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'AncientPanda', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 5390000, elapsedSeconds: 5390, maxSeconds: 28800, capAlerted: false },
-                            { name: 'GeneralJ', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - 23680000, elapsedSeconds: 23680, maxSeconds: 28800, capAlerted: false },
-                            { name: 'Kenki', guild: 'Rare', role: 'Party Lead', priority: false, startedAt: now - 7195000, elapsedSeconds: 7195, maxSeconds: 14400, capAlerted: false },
-                            { name: 'Breez', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 3860000, elapsedSeconds: 3860, maxSeconds: 14400, capAlerted: false }
+                            { name: 'Simo', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - (5 * 3600 + 12 * 60) * 1000, elapsedSeconds: 5 * 3600 + 12 * 60, maxSeconds: 8 * 3600, capAlerted: false },
+                            { name: 'Jeazard', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - (2 * 3600 + 5 * 60) * 1000, elapsedSeconds: 2 * 3600 + 5 * 60, maxSeconds: 8 * 3600, capAlerted: false },
+                            { name: 'Breez', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - (1 * 3600 + 30 * 60) * 1000, elapsedSeconds: 1 * 3600 + 30 * 60, maxSeconds: 4 * 3600, capAlerted: false }
                         ],
                         queue: [
-                            { name: 'Simo', guild: 'Kyoukai', role: 'Party Lead', tier: 1, queuedAt: now - 1140000, waitedSeconds: 1140, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null },
-                            { name: 'Desillias', guild: 'Night', role: 'Party Lead', tier: 2, queuedAt: now - 480000, waitedSeconds: 480, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null }
+                            { name: 'stratagem', guild: 'Realm', role: 'War Cert Member', tier: 2, queuedAt: now - 24 * 60 * 1000, waitedSeconds: 24 * 60, status: 'waiting', addedBy: null, pingedAt: null, pingExpiresAt: null, pingedBy: null }
                         ]
                     },
                     kargo: {
                         id: 'kargo',
+                        name: 'Kargo Deep Cavern',
                         channelTag: '#kargo-queue',
-                        name: 'Kargo Sanctuary',
                         channelNum: 8,
                         minLevel: '85+',
                         capacity: 5,
                         activeParty: [
-                            { name: 'Shaken', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 4185000, elapsedSeconds: 4185, maxSeconds: 28800, capAlerted: false },
-                            { name: 'UltraSin', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - 12900000, elapsedSeconds: 12900, maxSeconds: 28800, capAlerted: false },
-                            { name: 'Ceylon', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 12455000, elapsedSeconds: 12455, maxSeconds: 14400, capAlerted: false },
-                            { name: 'Hoox', guild: 'Realm', role: 'War Cert Member', priority: false, startedAt: now - 5090000, elapsedSeconds: 5090, maxSeconds: 14400, capAlerted: false },
-                            { name: 'Lightwarden', guild: 'Kyoukai', role: 'War Cert Member', priority: true, startedAt: now - 10800000, elapsedSeconds: 10800, maxSeconds: 28800, capAlerted: false }
+                            { name: 'AncientPanda', guild: 'Kyoukai', role: 'Party Lead', priority: true, startedAt: now - (3 * 3600 + 50 * 60) * 1000, elapsedSeconds: 3 * 3600 + 50 * 60, maxSeconds: 8 * 3600, capAlerted: false },
+                            { name: 'tobi', guild: 'Realm', role: 'Party Lead', priority: true, startedAt: now - (1 * 3600 + 15 * 60) * 1000, elapsedSeconds: 1 * 3600 + 15 * 60, maxSeconds: 8 * 3600, capAlerted: false }
                         ],
-                        queue: [
-                            { name: 'stratagem', guild: 'Realm', role: 'War Cert Member', tier: 2, queuedAt: now - 1860000, waitedSeconds: 1860, status: 'waiting', pingedAt: null, pingExpiresAt: null, pingedBy: null }
-                        ]
+                        queue: []
                     }
                 },
+                activePing: null,
                 activityLog: [
-                    { time: '14:04', mapId: 'dsg3', actor: 'Queue Bot', type: 'ping', text: 'Shelley (Kyoukai) in #dsg3-queue has 48m left on 4h rotation.' },
-                    { time: '13:51', mapId: 'dsg3', actor: 'aMoodieChing', type: 'join', text: 'aMoodieChing (Kyoukai • Tier 2) joined #dsg3-queue.' },
-                    { time: '13:40', mapId: 'dsg3', actor: 'Jeazard', type: 'join', text: 'Jeazard (Realm • Tier 1) joined #dsg3-queue (Auto-sorted by Priority).' },
-                    { time: '13:18', mapId: 'dsg3', actor: 'itztangy', type: 'rotate', text: 'REFiEX completed 8h shift in #dsg3-queue; Sinsenza pulled from queue.' },
-                    { time: '12:55', mapId: 'dsg3', actor: 'System', type: 'system', text: 'Platform Balance verified: 3 Realm | 2 Kyoukai active in Ch. 22.' }
-                ]
+                    { time: '02:14', mapId: 'dsg3', actor: 'Queue Bot', type: 'system', text: '🍁 Sleepy Dungeon 3 (Ch.22) synced — 5/5 active slots, 2 queued.' },
+                    { time: '01:58', mapId: 'dsg3', actor: 'Queue Bot', type: 'join', text: 'K3v1n (Kyoukai • Tier 1) joined #dsg3-queue at #1.' },
+                    { time: '01:42', mapId: 'tomb', actor: 'Queue Bot', type: 'join', text: 'stratagem (Realm • Tier 2) joined #tomb-queue at #1.' }
+                ],
+                lastTickTimestamp: now
             };
-            Object.values(defaultState.maps).forEach(m => sortQueue(m.queue));
             return defaultState;
         }
 
         function loadState() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('alliance_map_queue_v2');
+                const raw = localStorage.getItem(STORAGE_KEY);
                 if (!raw) return buildDefaultState();
                 const parsed = JSON.parse(raw);
                 if (!parsed || !parsed.maps || !Array.isArray(parsed.roster)) {
                     return buildDefaultState();
                 }
-
-                // Migrate roster entries to include permTier cleanly
-                const defaultLookup = new Map(INITIAL_ROSTER.map(r => [r.name.toLowerCase(), r.permTier]));
-                parsed.roster = parsed.roster.map(r => {
-                    const inferredPerm = r.permTier || defaultLookup.get(r.name.toLowerCase()) || (r.isAdmin || r.role === 'Map Manager' ? 'realm_admin' : 'member');
-                    return {
-                        ...r,
-                        permTier: inferredPerm,
-                        isAdmin: inferredPerm === 'realm_admin'
-                    };
-                });
-
-                if (typeof parsed.soundEnabled !== 'boolean') parsed.soundEnabled = true;
-                if (typeof parsed.auditLogOpen !== 'boolean') parsed.auditLogOpen = true;
-
-                const now = Date.now();
-                const elapsedSecs = Math.min(43200, Math.max(0, Math.floor((now - (parsed.lastTickTimestamp || now)) / 1000)));
-                Object.values(parsed.maps).forEach(map => {
-                    map.activeParty.forEach(p => {
-                        if (typeof p.startedAt !== 'number' || Number.isNaN(p.startedAt)) {
-                            const inferredElapsed = typeof p.elapsedSeconds === 'number'
-                                ? p.elapsedSeconds
-                                : Math.max(0, (p.maxSeconds || 14400) - (p.remainingSeconds || 0));
-                            p.startedAt = now - ((inferredElapsed + elapsedSecs) * 1000);
-                        }
-                        p.elapsedSeconds = Math.max(0, Math.floor((now - p.startedAt) / 1000));
-                        p.capAlerted = Boolean(p.capAlerted || p.elapsedSeconds >= (p.maxSeconds || 14400));
-                    });
-                    map.queue.forEach(q => {
-                        if (typeof q.queuedAt !== 'number' || Number.isNaN(q.queuedAt)) {
-                            q.queuedAt = now - ((q.waitedSeconds || 0) * 1000);
-                        }
-                        q.waitedSeconds = Math.max(0, Math.floor((now - q.queuedAt) / 1000));
-                        if (q.pingExpiresAt && q.pingExpiresAt <= now) {
-                            q.pingAt = null;
-                            q.pingExpiresAt = null;
-                            q.pingedBy = null;
-                            if (q.status === 'pinged') q.status = 'waiting';
-                        }
-                    });
-                });
-                if (parsed.activePing) {
-                    if (parsed.activePing.expiresAt) {
-                        parsed.activePing.secondsLeft = Math.max(0, Math.ceil((parsed.activePing.expiresAt - now) / 1000));
-                    } else if (elapsedSecs > 0) {
-                        parsed.activePing.secondsLeft = Math.max(0, parsed.activePing.secondsLeft - elapsedSecs);
-                    }
-                    if (parsed.activePing.secondsLeft <= 0) {
-                        parsed.activePing = null;
-                    }
-                }
-                parsed.lastTickTimestamp = now;
                 return parsed;
-            } catch (err) {
-                console.warn('Failed to parse saved queue state, loading defaults:', err);
+            } catch (e) {
                 return buildDefaultState();
             }
         }
+
+        let state = loadState();
 
         function saveState() {
             try {
                 state.lastTickTimestamp = Date.now();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            } catch (err) {
-                console.warn('Unable to persist state to localStorage:', err);
+            } catch (e) {
+                // Ignore storage quota errors in sandboxed iframes
             }
         }
 
-        function getQueueElapsedSeconds(entry, nowMs = Date.now()) {
-            if (!entry) return 0;
-            if (typeof entry.queuedAt === 'number' && !Number.isNaN(entry.queuedAt)) {
-                return Math.max(0, Math.floor((nowMs - entry.queuedAt) / 1000));
-            }
-            return Math.max(0, Math.floor(entry.waitedSeconds || 0));
+        // ==========================================
+        // 3. DATA ENRICHMENT & TIME FORMATTING HELPERS
+        // ==========================================
+        function enrichRosterMember(raw) {
+            const cfg = ROLE_CONFIG[raw.role] || ROLE_CONFIG['Member'];
+            const permTier = raw.permTier || (raw.isAdmin ? 'realm_admin' : 'member');
+            const permMeta = PERM_TIERS[permTier] || PERM_TIERS.member;
+            return {
+                ...raw,
+                priorityTier: cfg.tier,
+                maxHours: cfg.maxHours,
+                priorityLabel: cfg.label,
+                permTier,
+                permMeta
+            };
+        }
+
+        function sortQueue(queue) {
+            queue.sort((a, b) => {
+                if (a.tier !== b.tier) return a.tier - b.tier;
+                return (a.queuedAt || 0) - (b.queuedAt || 0);
+            });
         }
 
         function getSessionElapsedSeconds(member, nowMs = Date.now()) {
-            if (!member) return 0;
-            if (typeof member.startedAt === 'number' && !Number.isNaN(member.startedAt)) {
+            if (member.startedAt) {
                 return Math.max(0, Math.floor((nowMs - member.startedAt) / 1000));
             }
-            return Math.max(0, Math.floor(member.elapsedSeconds || 0));
+            return Math.max(0, member.elapsedSeconds || 0);
         }
 
         function getRemainingToCapSeconds(member, nowMs = Date.now()) {
@@ -665,23 +687,57 @@
             return Math.max(0, (member.maxSeconds || 14400) - elapsed);
         }
 
-        function sortQueue(queue) {
-            const nowMs = Date.now();
-            return queue.sort((a, b) => {
-                if (a.tier !== b.tier) return a.tier - b.tier;
-                const waitA = getQueueElapsedSeconds(a, nowMs);
-                const waitB = getQueueElapsedSeconds(b, nowMs);
-                return waitB - waitA;
-            });
+        function getQueueElapsedSeconds(entry, nowMs = Date.now()) {
+            if (entry.queuedAt) {
+                return Math.max(0, Math.floor((nowMs - entry.queuedAt) / 1000));
+            }
+            return Math.max(0, entry.waitedSeconds || 0);
         }
 
-        let state = loadState();
+        function formatHMS(totalSeconds) {
+            const secs = Math.max(0, Math.floor(totalSeconds || 0));
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
 
-        // ==========================================
-        // 3. FORMATTING & HELPER UTILITIES
-        // ==========================================
+        function formatHumanDuration(totalSeconds) {
+            const secs = Math.max(0, Math.floor(totalSeconds || 0));
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            if (h > 0) return `${h}h ${m}m waited`;
+            if (m > 0) return `${m}m waited`;
+            return `${secs}s waited`;
+        }
+
+        function formatWaitShort(totalSeconds) {
+            const secs = Math.max(0, Math.floor(totalSeconds || 0));
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            if (h > 0) return `${h}h ${m}m`;
+            return `${m}m`;
+        }
+
+        function formatJoinedTimestamp(ts) {
+            if (!ts) return 'Just now';
+            const date = new Date(ts);
+            const tz = state.useUTC ? 'UTC' : 'America/Los_Angeles';
+            const tzLabel = state.useUTC ? 'UTC' : 'PT';
+            const formatted = new Intl.DateTimeFormat('en-US', {
+                timeZone: tz,
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            }).format(date);
+            return `${formatted} ${tzLabel}`;
+        }
+
         function escapeHtml(str) {
-            return String(str ?? '')
+            if (str === null || str === undefined) return '';
+            return String(str)
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
@@ -689,66 +745,12 @@
                 .replace(/'/g, '&#39;');
         }
 
-        function formatHMS(totalSeconds) {
-            const s = Math.max(0, Math.floor(totalSeconds || 0));
-            const hrs = Math.floor(s / 3600);
-            const mins = Math.floor((s % 3600) / 60);
-            const secs = s % 60;
-            return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        }
-
-        function formatWaitShort(totalSeconds) {
-            const s = Math.max(0, Math.floor(totalSeconds || 0));
-            const hrs = Math.floor(s / 3600);
-            const mins = Math.floor((s % 3600) / 60);
-            if (hrs === 0) return `${mins}m`;
-            return `${hrs}h ${String(mins).padStart(2, '0')}m`;
-        }
-
-        function formatHumanDuration(totalSeconds) {
-            const s = Math.max(0, Math.floor(totalSeconds || 0));
-            const hrs = Math.floor(s / 3600);
-            const mins = Math.floor((s % 3600) / 60);
-            const secs = s % 60;
-            if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
-            if (mins > 0) return `${mins}m ${String(secs).padStart(2, '0')}s`;
-            return `${secs}s`;
-        }
-
-        function formatJoinedTimestamp(timestampMs) {
-            const date = new Date(timestampMs || Date.now());
-            const timeZone = state.useUTC ? 'UTC' : 'America/Los_Angeles';
-            const tzLabel = state.useUTC ? 'UTC' : 'PT';
-            const formatted = new Intl.DateTimeFormat('en-US', {
-                timeZone,
-                month: 'short',
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true
-            }).format(date);
-            return `${formatted} ${tzLabel}`;
-        }
-
-        function enrichRosterMember(member) {
-            const cfg = ROLE_CONFIG[member.role] || ROLE_CONFIG['Member'];
-            const permTier = member.permTier || (member.isAdmin || member.role === 'Map Manager' ? 'realm_admin' : 'member');
-            const permMeta = PERM_TIERS[permTier] || PERM_TIERS.member;
-            return {
-                ...member,
-                id: member.name,
-                permTier,
-                permMeta,
-                priorityTier: cfg.tier,
-                priorityLabel: cfg.label,
-                maxHours: cfg.maxHours,
-                isAdmin: permTier === 'realm_admin'
-            };
-        }
-
         function getCurrentUser() {
-            const found = state.roster.find(u => u.name.toLowerCase() === String(state.currentUserId).toLowerCase()) || state.roster[0];
-            return enrichRosterMember(found);
+            if (state.authenticatedStaffId) {
+                const found = state.roster.find(u => u.name.toLowerCase() === String(state.authenticatedStaffId).toLowerCase());
+                if (found) return enrichRosterMember(found);
+            }
+            return enrichRosterMember(GUEST_PROFILE);
         }
 
         function getPlayerLiveStatus(playerName) {
@@ -887,12 +889,31 @@
             showToast('Clock Timezone Updated', `Live clock switched to ${state.useUTC ? 'UTC' : 'Pacific Time (PT)'}.`, 'blurple');
         }
 
-        function switchUser(userId) {
-            state.currentUserId = userId;
+        async function authenticateStaffPasscode(passcode) {
+            const digest = hashPasscode(passcode);
+            const matchedIgn = STAFF_PASSCODE_HASHES[digest];
+            if (!matchedIgn) {
+                showToast('Invalid Secret Passcode', 'Check the passcode and try again.', 'red');
+                return false;
+            }
+            state.authenticatedStaffId = matchedIgn;
             saveState();
             const u = getCurrentUser();
             const perms = getPermissions(u);
-            showToast(`Signed in as ${u.name}`, `${u.guild} • ${perms.meta.shortBadge}`, 'blurple');
+            addLog('system', `🔐 ${u.name} unlocked ${perms.meta.title} permissions.`, 'dsg3', u.name);
+            showToast(`Unlocked: ${u.name}`, `${u.guild} • ${perms.meta.shortBadge}`, 'green');
+            renderAll();
+            return true;
+        }
+
+        function lockStaffSession() {
+            const prevUser = getCurrentUser();
+            state.authenticatedStaffId = null;
+            if (state.activeTab === 'roster') {
+                state.activeTab = 'dsg3';
+            }
+            saveState();
+            showToast('Staff Session Locked', `Signed out of ${prevUser.name}. Returned to Guest Member view.`, 'blurple');
             renderAll();
         }
 
@@ -1531,9 +1552,10 @@
 
         function confirmResetData() {
             localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('alliance_map_queue_v3');
             localStorage.removeItem('alliance_map_queue_v2');
             const freshState = buildDefaultState();
-            freshState.currentUserId = state.currentUserId || freshState.currentUserId;
+            freshState.authenticatedStaffId = state.authenticatedStaffId || null;
             freshState.activeTab = state.activeTab || 'dsg3';
             freshState.useUTC = state.useUTC;
             freshState.soundEnabled = state.soundEnabled;
@@ -1769,36 +1791,32 @@
         }
 
         function renderUserSelector() {
-            const select = document.getElementById('user-selector');
-            if (!select) return;
-
-            const sortedRoster = [...state.roster]
-                .map(enrichRosterMember)
-                .sort((a, b) => a.name.localeCompare(b.name));
-
-            select.innerHTML = sortedRoster.map(u => {
-                const permShort = u.permTier === 'realm_admin'
-                    ? ' • Realm Admin'
-                    : u.permTier === 'realm_host'
-                        ? ' • Map Host'
-                        : u.permTier === 'alliance_admin'
-                            ? ' • Alliance Admin'
-                            : '';
-                return `
-                    <option value="${escapeHtml(u.name)}" ${u.name.toLowerCase() === state.currentUserId.toLowerCase() ? 'selected' : ''}>
-                        ${escapeHtml(u.name)} (${escapeHtml(u.guild)}${permShort})
-                    </option>
-                `;
-            }).join('');
-
             const user = getCurrentUser();
             const perms = getPermissions(user);
+            const isStaffUnlocked = Boolean(state.authenticatedStaffId);
+
+            const nameEl = document.getElementById('current-user-name');
+            if (nameEl) nameEl.textContent = user.name;
+
             const badge = document.getElementById('current-user-badge');
             if (badge) {
                 badge.className = `hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${perms.meta.badgeClass}`;
                 badge.textContent = perms.isAllianceAdmin
                     ? `${perms.meta.shortBadge} (${user.guild})`
                     : perms.meta.shortBadge;
+            }
+
+            const authBtn = document.getElementById('staff-auth-btn');
+            if (authBtn) {
+                if (isStaffUnlocked) {
+                    authBtn.setAttribute('data-action', 'lock-staff-session');
+                    authBtn.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer';
+                    authBtn.innerHTML = '<i class="fa-solid fa-lock text-[10px]"></i><span>Lock</span>';
+                } else {
+                    authBtn.setAttribute('data-action', 'open-auth-modal');
+                    authBtn.className = 'px-2.5 py-1 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer';
+                    authBtn.innerHTML = '<i class="fa-solid fa-key text-[10px]"></i><span>Admin Login</span>';
+                }
             }
 
             const soundBtn = document.getElementById('sound-toggle');
@@ -1828,8 +1846,8 @@
                     </div>
                     <div class="space-y-1.5 text-xs bg-discord-bg/80 rounded-xl p-2.5 border border-discord-border/60">
                         <div class="flex justify-between">
-                            <span class="text-discord-subtle">Guild Tag</span>
-                            <span class="font-semibold text-white">${escapeHtml(user.guild)}</span>
+                            <span class="text-discord-subtle">Access Mode</span>
+                            <span class="font-semibold ${isStaffUnlocked ? 'text-emerald-400' : 'text-discord-muted'}">${isStaffUnlocked ? 'Verified Staff' : 'Public Guest'}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-discord-subtle">Queue Priority</span>
@@ -1875,8 +1893,20 @@
             }
 
             const rosterBtn = document.getElementById('tab-roster');
+            const rosterTabIcon = document.getElementById('roster-tab-icon');
             const rosterCountBadge = document.getElementById('roster-tab-count');
-            if (rosterCountBadge) rosterCountBadge.textContent = state.roster.length;
+            const canViewRoster = getPermissions(getCurrentUser()).canViewRoster;
+            if (rosterTabIcon) {
+                rosterTabIcon.className = canViewRoster
+                    ? 'fa-solid fa-users text-sky-400 w-4 text-center'
+                    : 'fa-solid fa-lock text-rose-400 w-4 text-center';
+            }
+            if (rosterCountBadge) {
+                rosterCountBadge.className = canViewRoster
+                    ? 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold'
+                    : 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold';
+                rosterCountBadge.textContent = canViewRoster ? state.roster.length : 'LOCKED';
+            }
             if (rosterBtn) {
                 rosterBtn.className = state.activeTab === 'roster'
                     ? 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition bg-discord-hover text-white border border-discord-border cursor-pointer'
@@ -2252,17 +2282,17 @@
                     <!-- HOST / ADMIN QUICK-ADD MEMBER BAR (Decoupled from Active Sign-In) -->
                     ${perms.canManageMaps ? `
                         <div class="px-4 sm:px-5 py-3 bg-discord-bg/80 border-b border-discord-border">
-                            <form data-host-add-form="${map.id}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <form data-host-add-form="${map.id}" class="flex flex-wrap items-center gap-2">
                                 <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 shrink-0">
                                     <i class="fa-solid fa-user-plus"></i>
                                     <span>Host Quick-Add:</span>
                                 </div>
-                                <div class="flex-1 min-w-[180px]">
+                                <div class="flex-1 min-w-[160px]">
                                     <input
                                         type="text"
                                         list="eligible-roster-${map.id}"
                                         name="memberIgn"
-                                        placeholder="Search & pick IGN (e.g. Simo, Tunas, Breez)..."
+                                        placeholder="Pick IGN (e.g. Simo, Tunas)..."
                                         required
                                         class="w-full bg-discord-card border border-discord-border rounded-xl px-3 py-1.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple"
                                     >
@@ -2272,15 +2302,17 @@
                                         `).join('')}
                                     </datalist>
                                 </div>
-                                <select name="targetDest" class="bg-discord-card border border-discord-border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
-                                    <option value="queue">Add to Waiting Queue</option>
-                                    <option value="party" ${map.activeParty.length >= map.capacity ? 'disabled' : ''}>
-                                        Add Directly to Party ${map.activeParty.length >= map.capacity ? '(5/5 Full)' : `(${map.activeParty.length}/${map.capacity})`}
-                                    </option>
-                                </select>
-                                <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer">
-                                    <i class="fa-solid fa-plus"></i> Add Member
-                                </button>
+                                <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap ml-auto">
+                                    <select name="targetDest" class="bg-discord-card border border-discord-border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
+                                        <option value="queue">Add to Waiting Queue</option>
+                                        <option value="party" ${map.activeParty.length >= map.capacity ? 'disabled' : ''}>
+                                            Add Directly to Party ${map.activeParty.length >= map.capacity ? '(5/5 Full)' : `(${map.activeParty.length}/${map.capacity})`}
+                                        </option>
+                                    </select>
+                                    <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap">
+                                        <i class="fa-solid fa-plus"></i> Add Member
+                                    </button>
+                                </div>
                             </form>
                         </div>
                     ` : ''}
@@ -2377,7 +2409,7 @@
                                                         <button data-action="admin-pull" data-map="${map.id}" data-player="${escapeHtml(entry.name)}" title="Pull into Active Party" class="px-2.5 py-1.5 rounded-lg bg-discord-blurple/20 hover:bg-discord-blurple text-discord-blurple hover:text-white text-xs font-semibold transition cursor-pointer">
                                                             Pull
                                                         </button>
-                                                        <button data-action="leave-queue" data-map="${map.id}" data-player="${escapeHtml(entry.name)}" title="Remove from Queue" class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer">
+                                                        <button data-action="leave-queue" data-map="${map.id}" data-player="${escapeHtml(entry.name)}" title="Remove from Queue" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer">
                                                             ×
                                                         </button>
                                                     </div>
@@ -2423,6 +2455,28 @@
 
             const currentUser = getCurrentUser();
             const perms = getPermissions(currentUser);
+
+            if (!perms.canViewRoster) {
+                container.innerHTML = `
+                    <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-8 text-center shadow-md space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-300 flex items-center justify-center mx-auto text-xl">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white">#alliance-roster is Restricted</h2>
+                        <p class="text-xs text-discord-muted max-w-md mx-auto leading-relaxed">
+                            Only verified staff and admins can view or manage the alliance member directory. Sign in with a staff passcode to unlock access.
+                        </p>
+                        <div class="pt-2">
+                            <button data-action="open-auth-modal" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-key text-[11px]"></i>
+                                <span>Admin Login</span>
+                            </button>
+                        </div>
+                    </section>
+                `;
+                return;
+            }
+
             const { search, guild, role, showAddForm } = state.rosterFilter;
 
             const totalCount = state.roster.length;
@@ -2499,226 +2553,197 @@
                                 <div>
                                     <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Guild Tag</label>
                                     ${perms.canAssignAnyGuild ? `
-                                        <select id="new-member-guild" class="w-full bg-discord-card border border-discord-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
+                                        <select id="new-member-guild" class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
                                             <option value="Realm">Realm</option>
                                             <option value="Kyoukai">Kyoukai</option>
                                             <option value="Rare">Rare</option>
                                             <option value="Night">Night</option>
                                         </select>
                                     ` : `
-                                        <input id="new-member-guild" type="text" readonly value="${escapeHtml(currentUser.guild)}" class="w-full bg-discord-bg border border-discord-border rounded-lg px-2.5 py-2 text-xs font-bold text-discord-muted cursor-not-allowed">
+                                        <input id="new-member-guild" type="text" readonly value="${escapeHtml(currentUser.guild)}" class="w-full bg-discord-card/60 border border-discord-border rounded-lg px-3 py-2 text-xs text-discord-muted cursor-not-allowed">
                                     `}
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Queue Role & Cap</label>
-                                    <select id="new-member-role" class="w-full bg-discord-card border border-discord-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
-                                        <option value="Party Lead">Party Lead (Tier 1 • 8h)</option>
-                                        <option value="War Cert Member" selected>War Cert Member (Tier 2 • 4h)</option>
-                                        <option value="Member">Member (Tier 3 • 4h)</option>
-                                        <option value="VIP / On-Call">VIP / On-Call (Tier 4 • 2h)</option>
-                                        ${perms.isRealmAdmin ? '<option value="Map Manager">Map Manager (Tier 1 • 8h)</option>' : ''}
+                                    <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Rotation Role</label>
+                                    <select id="new-member-role" class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
+                                        ${Object.keys(ROLE_CONFIG).filter(r => r !== 'Map Manager' || perms.isRealmAdmin).map(r => `
+                                            <option value="${escapeHtml(r)}">${escapeHtml(r)} (${ROLE_CONFIG[r].maxHours}h)</option>
+                                        `).join('')}
                                     </select>
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">${perms.canAssignElevatedPerms ? 'Permission Tier' : 'Notes (Optional)'}</label>
-                                    ${perms.canAssignElevatedPerms ? `
-                                        <select id="new-member-perm" class="w-full bg-discord-card border border-discord-border rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
-                                            <option value="member" selected>👤 Member (Self-Service)</option>
-                                            <option value="alliance_admin">⚔️ Alliance Admin (Own Guild)</option>
-                                            <option value="realm_host">🎙️ Realm Map Host (Map Ops)</option>
-                                            <option value="realm_admin">🛡️ Realm Admin (Full Access)</option>
+                                ${perms.canAssignElevatedPerms ? `
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Permission Tier</label>
+                                        <select id="new-member-perm" class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-discord-blurple">
+                                            ${Object.values(PERM_TIERS).map(pt => `
+                                                <option value="${pt.key}">${escapeHtml(pt.title)}</option>
+                                            `).join('')}
                                         </select>
-                                    ` : `
-                                        <input id="new-member-notes" type="text" placeholder="e.g. Guild Jr, Alt" class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
-                                    `}
-                                </div>
+                                    </div>
+                                ` : `
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Notes</label>
+                                        <input id="new-member-notes" type="text" placeholder="Optional note..." class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
+                                    </div>
+                                `}
                             </div>
                             ${perms.canAssignElevatedPerms ? `
                                 <div>
-                                    <input id="new-member-notes" type="text" placeholder="Notes (Optional, e.g. Guild Jr, Alt)" class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
+                                    <label class="block text-[10px] font-bold uppercase text-discord-subtle mb-1">Notes</label>
+                                    <input id="new-member-notes" type="text" placeholder="Optional note (e.g. Guild Jr, Map Host)..." class="w-full bg-discord-card border border-discord-border rounded-lg px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
                                 </div>
                             ` : ''}
                             <div class="flex justify-end gap-2 pt-1">
-                                <button type="button" data-action="toggle-add-member" class="px-3 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover text-xs text-discord-muted transition cursor-pointer">Cancel</button>
-                                <button type="submit" class="px-4 py-1.5 rounded-lg bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold transition cursor-pointer">Save to Roster</button>
+                                <button type="button" data-action="toggle-add-member" class="px-3 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover text-xs font-semibold text-discord-muted hover:text-white transition cursor-pointer">
+                                    Cancel
+                                </button>
+                                <button type="submit" class="px-4 py-1.5 rounded-lg bg-discord-green hover:bg-discord-greenHover text-white text-xs font-bold transition cursor-pointer">
+                                    Save Member
+                                </button>
                             </div>
                         </form>
                     ` : ''}
 
-                    <!-- Summary Metrics Strip -->
+                    <!-- Stats Summary Strip -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
-                        <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-2.5">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-discord-subtle">Total Roster</div>
-                            <div class="text-lg font-extrabold text-white font-mono mt-0.5">${totalCount} <span class="text-[11px] font-sans font-normal text-discord-muted">Members</span></div>
+                        <div class="bg-discord-bg/70 border border-discord-border/70 rounded-xl p-2.5">
+                            <div class="text-[10px] uppercase tracking-wider text-discord-subtle font-bold">Total Roster</div>
+                            <div class="text-base font-extrabold text-white mt-0.5">${totalCount} Members</div>
                         </div>
-                        <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-2.5">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-discord-subtle">Guild Split</div>
-                            <div class="text-[11px] font-semibold mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                                <span class="text-purple-300">Kyoukai: ${guildCounts.Kyoukai}</span>
-                                <span class="text-sky-300">Realm: ${guildCounts.Realm}</span>
-                                <span class="text-indigo-300">Night: ${guildCounts.Night}</span>
-                                <span class="text-amber-300">Rare: ${guildCounts.Rare}</span>
+                        <div class="bg-discord-bg/70 border border-discord-border/70 rounded-xl p-2.5">
+                            <div class="text-[10px] uppercase tracking-wider text-discord-subtle font-bold">Currently Grinding</div>
+                            <div class="text-base font-extrabold text-emerald-400 mt-0.5">${activeInPartyCount} In Maps</div>
+                        </div>
+                        <div class="bg-discord-bg/70 border border-discord-border/70 rounded-xl p-2.5">
+                            <div class="text-[10px] uppercase tracking-wider text-discord-subtle font-bold">Waiting in Queue</div>
+                            <div class="text-base font-extrabold text-discord-blurple mt-0.5">${waitingInQueueCount} Queued</div>
+                        </div>
+                        <div class="bg-discord-bg/70 border border-discord-border/70 rounded-xl p-2.5">
+                            <div class="text-[10px] uppercase tracking-wider text-discord-subtle font-bold">Guild Split</div>
+                            <div class="text-[11px] font-semibold text-discord-text mt-1">
+                                R:${guildCounts.Realm} • K:${guildCounts.Kyoukai} • Ra:${guildCounts.Rare} • N:${guildCounts.Night}
                             </div>
                         </div>
-                        <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-2.5">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-discord-subtle">Grinding Now</div>
-                            <div class="text-lg font-extrabold text-emerald-400 font-mono mt-0.5">${activeInPartyCount} <span class="text-[11px] font-sans font-normal text-discord-muted">In Maps</span></div>
-                        </div>
-                        <div class="bg-discord-bg/80 border border-discord-border/70 rounded-xl p-2.5">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-discord-subtle">In Waitlists</div>
-                            <div class="text-lg font-extrabold text-discord-blurple font-mono mt-0.5">${waitingInQueueCount} <span class="text-[11px] font-sans font-normal text-discord-muted">Queued</span></div>
-                        </div>
                     </div>
 
-                    <!-- Search & Filters -->
-                    <div class="mt-4 pt-4 border-t border-discord-border/60 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-2.5">
-                        <div class="relative flex-1 min-w-[180px]">
-                            <i class="fa-solid fa-magnifying-glass text-discord-subtle text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
-                            <input id="roster-search-input" type="text" value="${escapeHtml(search)}" placeholder="Search IGN, Guild Jr, Admin, Host..." class="w-full bg-discord-bg border border-discord-border rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple">
-                        </div>
-
-                        <div class="flex items-center gap-1 bg-discord-bg p-1 rounded-xl border border-discord-border overflow-x-auto">
-                            ${['ALL', 'Realm', 'Kyoukai', 'Rare', 'Night'].map(gKey => `
-                                <button data-action="filter-guild" data-guild="${gKey}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition shrink-0 cursor-pointer ${
-                                    guild === gKey
-                                        ? 'bg-discord-blurple text-white shadow-sm'
-                                        : 'text-discord-muted hover:text-white hover:bg-discord-card'
-                                }">
-                                    ${gKey === 'ALL' ? 'All Guilds' : gKey}
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <select id="roster-role-filter" class="bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
-                            <option value="ALL" ${role === 'ALL' ? 'selected' : ''}>All Roles & Tiers</option>
-                            <option value="Map Manager" ${role === 'Map Manager' ? 'selected' : ''}>Map Manager (Tier 1 • 8h)</option>
-                            <option value="Party Lead" ${role === 'Party Lead' ? 'selected' : ''}>Party Lead (Tier 1 • 8h)</option>
-                            <option value="War Cert Member" ${role === 'War Cert Member' ? 'selected' : ''}>War Cert Member (Tier 2 • 4h)</option>
-                            <option value="Member" ${role === 'Member' ? 'selected' : ''}>Member (Tier 3 • 4h)</option>
-                            <option value="VIP / On-Call" ${role === 'VIP / On-Call' ? 'selected' : ''}>VIP / On-Call (Tier 4 • 2h)</option>
-                        </select>
-                    </div>
-                </section>
-
-                <!-- 2. Roster Directory List -->
-                <section class="bg-discord-sidebar rounded-2xl border border-discord-border overflow-hidden shadow-md">
-                    <div class="px-4 py-3 border-b border-discord-border bg-discord-card/60 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-discord-subtle">
-                        <span>Showing ${filteredRoster.length} of ${totalCount} Members</span>
-                        <span>
-                            ${perms.isRealmAdmin
-                                ? '🛡️ Realm Admin: Full Roster Edit Unlocked'
-                                : perms.isAllianceAdmin
-                                    ? `⚔️ Alliance Admin: Only ${escapeHtml(currentUser.guild)} Rows Editable`
-                                    : '🔒 Read-Only Roster (Switch to Realm Admin or Alliance Admin to Edit)'}
-                        </span>
-                    </div>
-
-                    ${filteredRoster.length === 0 ? `
-                        <div class="p-8 text-center">
-                            <p class="text-sm font-semibold text-discord-muted">No alliance members match your filters.</p>
-                            <button data-action="reset-roster-filters" class="mt-2 px-3 py-1.5 rounded-lg bg-discord-card hover:bg-discord-hover text-xs text-discord-blurple font-semibold transition cursor-pointer">
-                                Reset Filters
-                            </button>
-                        </div>
-                    ` : `
-                        <div class="divide-y divide-discord-border/60 max-h-[540px] overflow-y-auto">
-                            ${filteredRoster.map(member => {
-                                const g = GUILDS[member.guild] || GUILDS.Realm;
-                                const liveStatus = getPlayerLiveStatus(member.name);
-                                const isCurrentUser = member.name.toLowerCase() === currentUser.name.toLowerCase();
-                                const canEditThisRow = perms.canEditRosterForGuild(member.guild);
-                                const canDeleteThisRow = perms.canDeleteRosterMember(member) && !isCurrentUser;
-
-                                let liveDetailHtml = `<div class="text-[10px] font-mono text-discord-subtle mt-0.5">${escapeHtml(liveStatus.detail || '')}</div>`;
-                                if (liveStatus.type === 'party') {
-                                    const capHrs = Math.round((liveStatus.maxSeconds || 14400) / 3600);
-                                    liveDetailHtml = `<div class="text-[10px] font-mono ${liveStatus.isOverCap ? 'text-rose-300 font-bold' : 'text-emerald-300'} mt-0.5">Session: <span data-map-id="${liveStatus.mapId}" data-party-timer="${escapeHtml(liveStatus.playerName)}">${formatHMS(liveStatus.elapsedSeconds)}</span> / ${capHrs}h</div>`;
-                                } else if (liveStatus.type === 'queue') {
-                                    liveDetailHtml = `<div class="mt-1"><span data-queue-wait="${liveStatus.mapId}-${escapeHtml(liveStatus.playerName)}" data-map-id="${liveStatus.mapId}" data-player-name="${escapeHtml(liveStatus.playerName)}" data-wait-format="roster" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-semibold">${liveStatus.isAfk ? `AFK Paused (${formatHMS(liveStatus.waitedSeconds)})` : `Waiting: ${formatHMS(liveStatus.waitedSeconds)}`}</span></div>`;
-                                }
-
-                                const lockTooltip = perms.isAllianceAdmin
-                                    ? `Locked: Alliance Admins (${currentUser.guild}) can only edit their own guild's roster`
-                                    : 'Locked: Roster editing requires Realm Admin or scoped Alliance Admin';
-
+                    <!-- Search & Filter Controls -->
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${['ALL', 'Realm', 'Kyoukai', 'Rare', 'Night'].map(gKey => {
+                                const active = guild === gKey;
+                                const count = gKey === 'ALL' ? totalCount : (guildCounts[gKey] || 0);
                                 return `
-                                    <div class="p-3.5 hover:bg-discord-hover/50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isCurrentUser ? 'bg-discord-blurple/10' : ''}">
-                                        <div class="flex items-start sm:items-center gap-3 min-w-0">
-                                            <div class="w-8 h-8 rounded-xl bg-discord-bg border border-discord-border flex items-center justify-center font-bold text-xs text-white shrink-0">
-                                                ${escapeHtml(member.name.slice(0, 2).toUpperCase())}
-                                            </div>
-                                            <div class="min-w-0">
-                                                <div class="flex items-center gap-2 flex-wrap">
-                                                    <span class="font-bold text-sm text-white truncate">${escapeHtml(member.name)}</span>
-                                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${g.color}">${escapeHtml(member.guild)}</span>
-                                                    ${member.permTier !== 'member' ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${member.permMeta.badgeClass}">${escapeHtml(member.permMeta.shortBadge)}</span>` : ''}
-                                                    ${isCurrentUser ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-discord-blurple text-white">SIGNED IN</span>' : ''}
-                                                    ${member.notes ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">${escapeHtml(member.notes)}</span>` : ''}
-                                                </div>
-
-                                                <div class="flex items-center gap-2 flex-wrap mt-1 text-xs">
-                                                    ${canEditThisRow ? `
-                                                        <select data-role-player="${escapeHtml(member.name)}" class="roster-role-select bg-discord-bg border border-discord-border rounded-lg px-2 py-0.5 text-[11px] font-semibold text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
-                                                            <option value="Party Lead" ${member.role === 'Party Lead' ? 'selected' : ''}>Party Lead (Tier 1 • 8h)</option>
-                                                            <option value="War Cert Member" ${member.role === 'War Cert Member' ? 'selected' : ''}>War Cert Member (Tier 2 • 4h)</option>
-                                                            <option value="Member" ${member.role === 'Member' ? 'selected' : ''}>Member (Tier 3 • 4h)</option>
-                                                            <option value="VIP / On-Call" ${member.role === 'VIP / On-Call' ? 'selected' : ''}>VIP / On-Call (Tier 4 • 2h)</option>
-                                                            ${perms.isRealmAdmin ? `<option value="Map Manager" ${member.role === 'Map Manager' ? 'selected' : ''}>Map Manager (Tier 1 • 8h)</option>` : ''}
-                                                        </select>
-                                                        ${perms.isRealmAdmin ? `
-                                                            <select data-perm-player="${escapeHtml(member.name)}" class="roster-perm-select bg-discord-bg border border-discord-border rounded-lg px-2 py-0.5 text-[11px] font-semibold text-amber-200 focus:outline-none focus:border-discord-blurple cursor-pointer">
-                                                                <option value="member" ${member.permTier === 'member' ? 'selected' : ''}>👤 Member</option>
-                                                                <option value="alliance_admin" ${member.permTier === 'alliance_admin' ? 'selected' : ''}>⚔️ Alliance Admin</option>
-                                                                <option value="realm_host" ${member.permTier === 'realm_host' ? 'selected' : ''}>🎙️ Realm Map Host</option>
-                                                                <option value="realm_admin" ${member.permTier === 'realm_admin' ? 'selected' : ''}>🛡️ Realm Admin</option>
-                                                            </select>
-                                                        ` : ''}
-                                                        <input type="text" data-notes-player="${escapeHtml(member.name)}" value="${escapeHtml(member.notes || '')}" placeholder="+ Add note" class="roster-notes-input bg-discord-bg/70 border border-discord-border/70 rounded-lg px-2 py-0.5 text-[11px] text-discord-muted focus:text-white focus:outline-none focus:border-discord-blurple w-28">
-                                                    ` : `
-                                                        <span class="text-discord-muted font-medium">${escapeHtml(member.role)}</span>
-                                                        <span class="text-discord-subtle">•</span>
-                                                        <span class="font-mono text-[11px] text-amber-300">Tier ${member.priorityTier}</span>
-                                                        <span class="text-discord-subtle">•</span>
-                                                        <span class="font-mono text-[11px] text-emerald-400">${member.maxHours}h Cap</span>
-                                                        <span title="${escapeHtml(lockTooltip)}" class="inline-flex items-center gap-1 text-[10px] text-discord-subtle ml-1">
-                                                            <i class="fa-solid fa-lock text-[9px]"></i>
-                                                        </span>
-                                                    `}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-11 sm:pl-0">
-                                            <div class="text-left sm:text-right">
-                                                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${liveStatus.badgeClass}">
-                                                    ${liveStatus.type === 'party' ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>' : ''}
-                                                    ${escapeHtml(liveStatus.label)}
-                                                </span>
-                                                ${liveDetailHtml}
-                                            </div>
-
-                                            ${!isCurrentUser ? `
-                                                <button data-action="switch-user" data-player="${escapeHtml(member.name)}" title="Sign in as ${escapeHtml(member.name)}" class="px-2.5 py-1.5 rounded-xl bg-discord-card hover:bg-discord-blurple text-discord-muted hover:text-white border border-discord-border hover:border-discord-blurple text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer">
-                                                    <i class="fa-solid fa-right-to-bracket"></i>
-                                                    <span>Switch</span>
-                                                </button>
-                                            ` : `
-                                                <span class="px-2.5 py-1.5 rounded-xl bg-discord-blurple/20 text-discord-blurple border border-discord-blurple/40 text-[11px] font-bold">
-                                                    Active
-                                                </span>
-                                            `}
-
-                                            ${canDeleteThisRow ? `
-                                                <button data-action="remove-roster-member" data-player="${escapeHtml(member.name)}" title="Remove ${escapeHtml(member.name)} from roster" class="px-2 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer">
-                                                    ×
-                                                </button>
-                                            ` : ''}
-                                        </div>
-                                    </div>
+                                    <button data-action="filter-roster-guild" data-guild="${gKey}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                        active
+                                            ? 'bg-discord-blurple text-white shadow-sm'
+                                            : 'bg-discord-bg text-discord-muted hover:text-white border border-discord-border'
+                                    }">
+                                        ${gKey === 'ALL' ? 'All Guilds' : gKey} (${count})
+                                    </button>
                                 `;
                             }).join('')}
                         </div>
-                    `}
+
+                        <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+                            <input
+                                id="roster-search-input"
+                                type="text"
+                                value="${escapeHtml(search)}"
+                                placeholder="Search IGN, notes, role..."
+                                class="w-full sm:w-48 bg-discord-bg border border-discord-border rounded-xl px-3 py-1.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple"
+                            >
+                            <select id="roster-role-filter" class="bg-discord-bg border border-discord-border rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
+                                <option value="ALL" ${role === 'ALL' ? 'selected' : ''}>All Roles</option>
+                                ${Object.keys(ROLE_CONFIG).map(r => `
+                                    <option value="${escapeHtml(r)}" ${role === r ? 'selected' : ''}>${escapeHtml(r)}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Roster Member Cards / Table -->
+                <section class="bg-discord-sidebar rounded-2xl border border-discord-border overflow-hidden shadow-md">
+                    <div class="p-4 space-y-2 max-h-[620px] overflow-y-auto">
+                        ${filteredRoster.length === 0 ? `
+                            <div class="text-center py-8 bg-discord-bg/50 rounded-xl border border-dashed border-discord-border">
+                                <p class="text-sm font-semibold text-discord-muted">No matching members found.</p>
+                                <p class="text-xs text-discord-subtle mt-1">Try clearing your search filter or switching guild tabs.</p>
+                            </div>
+                        ` : filteredRoster.map(member => {
+                            const g = GUILDS[member.guild] || GUILDS.Realm;
+                            const status = getPlayerLiveStatus(member.name);
+                            const canEditThisMember = perms.canEditRosterForGuild(member.guild);
+                            const canDeleteThisMember = perms.canDeleteRosterMember(member);
+
+                            return `
+                                <div class="bg-discord-bg/75 hover:bg-discord-card/90 border border-discord-border/70 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 transition">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-8 h-8 rounded-lg bg-discord-card border border-discord-border flex items-center justify-center font-bold text-xs text-white shrink-0">
+                                            ${escapeHtml(member.name.slice(0, 2).toUpperCase())}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="font-bold text-sm text-white">${escapeHtml(member.name)}</span>
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${g.color}">${escapeHtml(member.guild)}</span>
+                                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${member.permMeta.badgeClass}">
+                                                    ${escapeHtml(member.permMeta.title)}
+                                                </span>
+                                            </div>
+                                            <div class="flex items-center gap-2 mt-1 flex-wrap text-[11px]">
+                                                <span class="px-2 py-0.5 rounded border font-semibold ${status.badgeClass}">
+                                                    ${escapeHtml(status.label)}
+                                                </span>
+                                                ${status.type === 'queue' ? `
+                                                    <span data-queue-wait="${status.mapId}-${escapeHtml(member.name)}" data-map-id="${status.mapId}" data-player-name="${escapeHtml(member.name)}" data-wait-format="roster" class="font-mono text-amber-300">
+                                                        ${status.isAfk ? `AFK Paused (${formatHMS(status.waitedSeconds)})` : `Waiting: ${formatHMS(status.waitedSeconds)}`}
+                                                    </span>
+                                                ` : ''}
+                                                ${member.notes && !canEditThisMember ? `
+                                                    <span class="text-discord-subtle">• ${escapeHtml(member.notes)}</span>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Inline Role / Permission / Notes Editor -->
+                                    <div class="flex flex-wrap items-center gap-2 ml-auto">
+                                        ${canEditThisMember ? `
+                                            <select data-roster-role-select="${escapeHtml(member.name)}" class="bg-discord-card border border-discord-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
+                                                ${Object.keys(ROLE_CONFIG).filter(r => r !== 'Map Manager' || perms.isRealmAdmin || member.role === 'Map Manager').map(r => `
+                                                    <option value="${escapeHtml(r)}" ${member.role === r ? 'selected' : ''}>${escapeHtml(r)} (${ROLE_CONFIG[r].maxHours}h)</option>
+                                                `).join('')}
+                                            </select>
+                                            ${perms.isRealmAdmin ? `
+                                                <select data-roster-perm-select="${escapeHtml(member.name)}" class="bg-discord-card border border-discord-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
+                                                    ${Object.values(PERM_TIERS).map(pt => `
+                                                        <option value="${pt.key}" ${member.permTier === pt.key ? 'selected' : ''}>${escapeHtml(pt.title)}</option>
+                                                    `).join('')}
+                                                </select>
+                                            ` : ''}
+                                            <input
+                                                type="text"
+                                                value="${escapeHtml(member.notes || '')}"
+                                                data-roster-notes-input="${escapeHtml(member.name)}"
+                                                placeholder="Notes..."
+                                                class="w-28 sm:w-32 bg-discord-card border border-discord-border rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple"
+                                            >
+                                        ` : `
+                                            <span class="text-xs text-discord-muted bg-discord-card px-2.5 py-1.5 rounded-lg border border-discord-border">
+                                                ${escapeHtml(member.role)} (${member.maxHours}h)
+                                            </span>
+                                        `}
+
+                                        ${canDeleteThisMember ? `
+                                            <button data-action="remove-roster-member" data-player="${escapeHtml(member.name)}" title="Remove member from roster" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer">
+                                                ×
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
                 </section>
             `;
         }
@@ -2729,91 +2754,93 @@
 
             const user = getCurrentUser();
             const isAcked = state.rulesAckedBy.includes(user.name);
-            const totalAckCount = state.baseRulesAckCount + Math.max(0, state.rulesAckedBy.length - 5);
+            const totalAckCount = state.baseRulesAckCount + state.rulesAckedBy.length;
 
             container.innerHTML = `
-                <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-5 sm:p-6 space-y-5 shadow-md animate-slide-in">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-discord-border pb-4">
-                        <div class="flex items-center gap-3">
-                            <span class="text-2xl">📜</span>
-                            <div>
-                                <h2 class="text-lg font-extrabold text-white">Alliance Map Queue Rules & Automation</h2>
-                                <p class="text-xs text-discord-muted">You must acknowledge these rules to participate in alliance map queues</p>
+                <section class="bg-discord-sidebar rounded-2xl border border-discord-border p-5 sm:p-6 shadow-md space-y-5">
+                    <div class="border-b border-discord-border pb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xl">📜</span>
+                                <h2 class="text-lg font-extrabold text-white">Alliance Map Queue & Rotation Rules</h2>
                             </div>
+                            <p class="text-xs text-discord-muted mt-1">
+                                Replaces spreadsheet shift sign-ups with transparent, live priority rotations across Realm, Kyoukai, Rare & Night.
+                            </p>
                         </div>
-                        <button data-action="toggle-rules-ack" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 cursor-pointer ${
+                        <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
+                            ✅ ${totalAckCount} Acknowledged
+                        </span>
+                    </div>
+
+                    <div class="space-y-4 text-xs sm:text-sm text-discord-text leading-relaxed">
+                        <div class="bg-discord-bg/70 rounded-xl p-4 border border-discord-border/70">
+                            <h3 class="font-extrabold text-white mb-2 flex items-center gap-2">
+                                <span class="text-amber-400">1.</span> Queue Priority & Session Caps
+                            </h3>
+                            <ul class="space-y-1.5 text-xs text-discord-muted">
+                                <li><strong class="text-emerald-400">Tier 1 • Party Lead / Map Manager:</strong> Highest queue priority • <strong>8-hour</strong> max session cap.</li>
+                                <li><strong class="text-sky-300">Tier 2 • War Cert Member:</strong> Second priority • <strong>4-hour</strong> max session cap.</li>
+                                <li><strong class="text-indigo-300">Tier 3 • Alliance Member:</strong> Standard priority • <strong>4-hour</strong> max session cap.</li>
+                                <li><strong class="text-amber-300">Tier 4–6 • VIP / Training / Strike:</strong> Fill-in priority • <strong>1–2 hour</strong> max session cap.</li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-discord-bg/70 rounded-xl p-4 border border-discord-border/70">
+                            <h3 class="font-extrabold text-white mb-2 flex items-center gap-2">
+                                <span class="text-amber-400">2.</span> 5-Minute Ready Bell Pings & Handoffs
+                            </h3>
+                            <p class="text-xs text-discord-muted">
+                                When a party slot opens or a player reaches their max session cap, hosts trigger a <strong>🔔 Ready Ping</strong> in <code class="text-discord-blurple">#chat-queues</code>. You have <strong>5 minutes</strong> to accept and enter the channel before the spot passes to the next queued player.
+                            </p>
+                        </div>
+
+                        <div class="bg-discord-bg/70 rounded-xl p-4 border border-discord-border/70">
+                            <h3 class="font-extrabold text-white mb-2 flex items-center gap-2">
+                                <span class="text-amber-400">3.</span> Channel Defense & Anti-KS Protocol
+                            </h3>
+                            <p class="text-xs text-discord-muted">
+                                Active party members and queued players assist with defending alliance channels when requested. Do not engage or argue with KSers—escalate directly to a Realm Admin or Realm Map Host.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-discord-border flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs text-discord-muted">
+                            Signed in as <strong class="text-white">${escapeHtml(user.name)}</strong>
+                        </div>
+                        <button data-action="toggle-rules-ack" class="px-4 py-2 rounded-xl ${
                             isAcked
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                                : 'bg-discord-blurple hover:bg-discord-blurpleHover text-white border-discord-blurple shadow-md'
-                        }">
-                            <span>${isAcked ? '✅' : '☑️'}</span>
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-discord-green hover:bg-discord-greenHover text-white shadow-md'
+                        } text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid ${isAcked ? 'fa-circle-check' : 'fa-check'}"></i>
                             <span>${isAcked ? 'Rules Acknowledged' : 'Acknowledge Rules'}</span>
-                            <span class="font-mono px-1.5 py-0.5 rounded bg-black/25">${totalAckCount}</span>
                         </button>
                     </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-sm text-amber-300">1. Queue Priority Tiers</h3>
-                            <ol class="space-y-1.5 text-discord-muted list-decimal list-inside">
-                                <li><strong class="text-white">Guild Members / Party Leads:</strong> 8h max rotation</li>
-                                <li><strong class="text-white">Alliance Members / War Cert:</strong> 4h max rotation</li>
-                                <li><strong class="text-white">Guild Waitlist / Members:</strong> 4h max rotation</li>
-                                <li><strong class="text-white">VIP / On-Call Queues:</strong> 2h max rotation</li>
-                                <li><strong class="text-white">Training Map Rotation:</strong> 2h dynamic slots</li>
-                                <li><strong class="text-white">MQ - STRIKE:</strong> Lowest priority</li>
-                            </ol>
-                        </div>
-
-                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-sm text-discord-blurple">2. Queue Notifications & 5-Min Pings</h3>
-                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
-                                <li>Available spots announce automatically in <code class="text-discord-blurple">#chat-queues</code>.</li>
-                                <li>You have <strong class="text-white">5 minutes (05:00)</strong> to accept before your spot passes to the next person.</li>
-                                <li>Use <strong class="text-amber-300">AFK Pause</strong> for a 15-minute grace window without losing your queue spot.</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-sm text-emerald-400">3. Channel Support & Defense</h3>
-                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
-                                <li>Active party members are expected to help defend alliance channels when requested.</li>
-                                <li>If the alliance needs to secure a second map, active members assist.</li>
-                            </ul>
-                        </div>
-
-                        <div class="bg-discord-bg/80 border border-discord-border rounded-xl p-4 space-y-2">
-                            <h3 class="font-bold text-sm text-rose-400">4. Handling KSers & Admin Discretion</h3>
-                            <ul class="space-y-1.5 text-discord-muted list-disc list-inside">
-                                <li><strong class="text-white">DO NOT engage or communicate with KSers.</strong></li>
-                                <li>Leave conflict resolution and final party assignments to Map Managers (<strong class="text-white">Moonboi</strong>).</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
+                </section>
             `;
         }
 
         function renderActivityFeed() {
-            const feed = document.getElementById('activity-feed');
-            if (!feed) return;
-            const badgeColors = {
-                join: 'border-l-emerald-400 bg-emerald-500/5',
-                leave: 'border-l-rose-400 bg-rose-500/5',
+            const container = document.getElementById('activity-feed');
+            if (!container) return;
+
+            const typeStyles = {
+                join: 'border-l-discord-green bg-discord-bg/70',
+                leave: 'border-l-discord-red bg-discord-bg/70',
                 ping: 'border-l-amber-400 bg-amber-500/10',
-                rotate: 'border-l-purple-400 bg-purple-500/5',
-                system: 'border-l-discord-blurple bg-discord-bg/60'
+                rotate: 'border-l-discord-blurple bg-discord-bg/70',
+                system: 'border-l-discord-subtle bg-discord-bg/60'
             };
 
-            feed.innerHTML = state.activityLog.map(item => `
-                <div class="p-2.5 rounded-lg border border-discord-border/50 border-l-2 ${badgeColors[item.type] || badgeColors.system}">
-                    <div class="flex items-center justify-between text-[10px] font-mono text-discord-subtle mb-0.5">
-                        <span>Queue Bot</span>
-                        <span>${escapeHtml(item.time)}</span>
+            container.innerHTML = state.activityLog.map(item => `
+                <div class="p-2.5 rounded-xl border border-discord-border/60 border-l-4 ${typeStyles[item.type] || typeStyles.system}">
+                    <div class="flex items-center justify-between text-[10px] text-discord-subtle mb-1">
+                        <span class="font-bold text-discord-muted">${escapeHtml(item.actor || 'Queue Bot')}</span>
+                        <span class="font-mono">${escapeHtml(item.time)}</span>
                     </div>
-                    <p class="text-discord-text leading-snug">${escapeHtml(item.text)}</p>
+                    <div class="text-discord-text leading-snug">${escapeHtml(item.text)}</div>
                 </div>
             `).join('');
         }
@@ -2825,228 +2852,230 @@
             if (!viewMap || !viewRoster || !viewRules) return;
 
             viewMap.classList.add('hidden');
-            viewMap.classList.remove('flex');
             viewRoster.classList.add('hidden');
-            viewRoster.classList.remove('flex');
             viewRules.classList.add('hidden');
-            viewRules.classList.remove('flex');
 
             if (state.activeTab === 'roster') {
                 viewRoster.classList.remove('hidden');
-                viewRoster.classList.add('flex');
                 renderRosterView(viewRoster);
             } else if (state.activeTab === 'rules') {
                 viewRules.classList.remove('hidden');
-                viewRules.classList.add('flex');
                 renderRulesView(viewRules);
             } else {
                 viewMap.classList.remove('hidden');
-                viewMap.classList.add('flex');
                 renderMapView(viewMap);
             }
         }
 
         function renderAll() {
+            updateClock();
             renderUserSelector();
             renderMapTabs();
             renderPingBanner();
             renderActiveView();
             renderActivityFeed();
-            updateClock();
         }
 
         // ==========================================
-        // 7. EVENT DELEGATION & BOOTSTRAP
+        // 7. EVENT LISTENERS & INITIALIZATION
         // ==========================================
-        function bindEvents() {
-            // Top bar user selector
-            const userSelector = document.getElementById('user-selector');
-            if (userSelector) {
-                userSelector.addEventListener('change', (e) => switchUser(e.target.value));
+        function openAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            const input = document.getElementById('staff-passcode-input');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
             }
-
-            // Import JSON file input
-            const importInput = document.getElementById('import-json-input');
-            if (importInput) {
-                importInput.addEventListener('change', (e) => {
-                    if (e.target.files && e.target.files[0]) {
-                        importStateJSON(e.target.files[0]);
-                        e.target.value = '';
-                    }
-                });
+            if (input) {
+                input.value = '';
+                setTimeout(() => input.focus(), 50);
             }
-
-            // Slash command form
-            const slashForm = document.getElementById('slash-form');
-            if (slashForm) {
-                slashForm.addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    const input = document.getElementById('slash-input');
-                    if (input) {
-                        handleSlashCommand(input.value);
-                        input.value = '';
-                    }
-                });
-            }
-
-            // Delegated click handler across entire document
-            document.addEventListener('click', (e) => {
-                const target = e.target.closest('[data-action]');
-                if (!target) return;
-
-                const action = target.getAttribute('data-action');
-                const mapId = target.getAttribute('data-map');
-                const player = target.getAttribute('data-player');
-
-                switch (action) {
-                    case 'select-tab':
-                        selectTab(target.getAttribute('data-tab'));
-                        break;
-                    case 'toggle-tz':
-                        toggleTimezone();
-                        break;
-                    case 'toggle-sound':
-                        toggleSound();
-                        break;
-                    case 'toggle-audit-log':
-                        state.auditLogOpen = !state.auditLogOpen;
-                        saveState();
-                        renderActiveView();
-                        break;
-                    case 'export-json':
-                        exportStateJSON();
-                        break;
-                    case 'reset-data': {
-                        const modal = document.getElementById('reset-modal');
-                        if (modal) {
-                            modal.classList.remove('hidden');
-                            modal.classList.add('flex');
-                        }
-                        break;
-                    }
-                    case 'close-reset-modal': {
-                        const modal = document.getElementById('reset-modal');
-                        if (modal) {
-                            modal.classList.add('hidden');
-                            modal.classList.remove('flex');
-                        }
-                        break;
-                    }
-                    case 'confirm-reset-data':
-                        confirmResetData();
-                        break;
-                    case 'join-queue':
-                        joinQueue(mapId);
-                        break;
-                    case 'leave-queue':
-                        leaveQueue(mapId, player || null);
-                        break;
-                    case 'toggle-afk':
-                        toggleAfk(mapId);
-                        break;
-                    case 'leave-party':
-                        leaveActiveParty(mapId, player);
-                        break;
-                    case 'adjust-timer':
-                        adjustPartyTimer(mapId, player, parseInt(target.getAttribute('data-delta'), 10));
-                        break;
-                    case 'accept-ping':
-                        acceptPing();
-                        break;
-                    case 'snooze-ping':
-                        passPing('snooze');
-                        break;
-                    case 'dismiss-ping':
-                        passPing('dismissed');
-                        break;
-                    case 'ping-user':
-                        pingQueuedUser(mapId, player);
-                        break;
-                    case 'admin-pull':
-                        adminForcePull(mapId, player);
-                        break;
-                    case 'admin-boost':
-                        adminBoostQueue(mapId, player);
-                        break;
-                    case 'toggle-rules-ack':
-                        toggleRulesAck();
-                        break;
-                    case 'toggle-add-member':
-                        state.rosterFilter.showAddForm = !state.rosterFilter.showAddForm;
-                        renderRosterView();
-                        break;
-                    case 'filter-guild':
-                        state.rosterFilter.guild = target.getAttribute('data-guild');
-                        renderRosterView();
-                        break;
-                    case 'reset-roster-filters':
-                        state.rosterFilter = { search: '', guild: 'ALL', role: 'ALL', showAddForm: false };
-                        renderRosterView();
-                        break;
-                    case 'switch-user':
-                        switchUser(player);
-                        break;
-                    case 'remove-roster-member':
-                        removeRosterMember(player);
-                        break;
-                }
-            });
-
-            // Delegated input & change handlers for Roster search, role filters, and inline edits
-            document.addEventListener('input', (e) => {
-                if (e.target.id === 'roster-search-input') {
-                    const val = e.target.value;
-                    state.rosterFilter.search = val;
-                    renderRosterView();
-                    const restoredInput = document.getElementById('roster-search-input');
-                    if (restoredInput) {
-                        restoredInput.focus();
-                        restoredInput.setSelectionRange(val.length, val.length);
-                    }
-                }
-            });
-
-            document.addEventListener('change', (e) => {
-                if (e.target.id === 'roster-role-filter') {
-                    state.rosterFilter.role = e.target.value;
-                    renderRosterView();
-                } else if (e.target.classList.contains('roster-role-select')) {
-                    const playerName = e.target.getAttribute('data-role-player');
-                    updateRosterMemberRole(playerName, e.target.value);
-                } else if (e.target.classList.contains('roster-perm-select')) {
-                    const playerName = e.target.getAttribute('data-perm-player');
-                    updateRosterMemberPermTier(playerName, e.target.value);
-                } else if (e.target.classList.contains('roster-notes-input')) {
-                    const playerName = e.target.getAttribute('data-notes-player');
-                    updateRosterMemberNotes(playerName, e.target.value);
-                }
-            });
-
-            // Delegated submit handler for Add Member & Host Quick-Add forms
-            document.addEventListener('submit', (e) => {
-                if (e.target.id === 'add-member-form') {
-                    e.preventDefault();
-                    handleAddRosterMember(e.target);
-                } else if (e.target.hasAttribute('data-host-add-form')) {
-                    e.preventDefault();
-                    const mapId = e.target.getAttribute('data-host-add-form');
-                    const ignInput = e.target.querySelector('[name="memberIgn"]');
-                    const destSelect = e.target.querySelector('[name="targetDest"]');
-                    if (ignInput && destSelect) {
-                        joinQueue(mapId, ignInput.value.trim(), destSelect.value === 'party');
-                    }
-                }
-            });
         }
 
+        function closeAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const actionEl = e.target.closest('[data-action]');
+            if (!actionEl) return;
+
+            const action = actionEl.getAttribute('data-action');
+            const mapId = actionEl.getAttribute('data-map');
+            const player = actionEl.getAttribute('data-player');
+
+            switch (action) {
+                case 'select-tab':
+                    selectTab(actionEl.getAttribute('data-tab'));
+                    break;
+                case 'toggle-tz':
+                    toggleTimezone();
+                    break;
+                case 'toggle-sound':
+                    toggleSound();
+                    break;
+                case 'open-auth-modal':
+                    openAuthModal();
+                    break;
+                case 'close-auth-modal':
+                    closeAuthModal();
+                    break;
+                case 'lock-staff-session':
+                    lockStaffSession();
+                    break;
+                case 'export-json':
+                    exportStateJSON();
+                    break;
+                case 'reset-data':
+                    openResetModal();
+                    break;
+                case 'close-reset-modal':
+                    closeResetModal();
+                    break;
+                case 'confirm-reset-data':
+                    confirmResetData();
+                    break;
+                case 'join-queue':
+                    joinQueue(mapId);
+                    break;
+                case 'leave-queue':
+                    leaveQueue(mapId, player);
+                    break;
+                case 'toggle-afk':
+                    toggleAfk(mapId);
+                    break;
+                case 'leave-party':
+                    leaveActiveParty(mapId, player);
+                    break;
+                case 'adjust-timer':
+                    adjustPartyTimer(mapId, player, parseInt(actionEl.getAttribute('data-delta'), 10));
+                    break;
+                case 'ping-user':
+                    pingQueuedUser(mapId, player);
+                    break;
+                case 'accept-ping':
+                    acceptPing();
+                    break;
+                case 'snooze-ping':
+                    passPing('snooze');
+                    break;
+                case 'dismiss-ping':
+                    passPing('dismissed');
+                    break;
+                case 'admin-pull':
+                    adminForcePull(mapId, player);
+                    break;
+                case 'admin-boost':
+                    adminBoostQueue(mapId, player);
+                    break;
+                case 'toggle-audit-log':
+                    state.auditLogOpen = !state.auditLogOpen;
+                    saveState();
+                    renderActiveView();
+                    break;
+                case 'toggle-add-member':
+                    state.rosterFilter.showAddForm = !state.rosterFilter.showAddForm;
+                    renderRosterView();
+                    break;
+                case 'filter-roster-guild':
+                    state.rosterFilter.guild = actionEl.getAttribute('data-guild');
+                    renderRosterView();
+                    break;
+                case 'remove-roster-member':
+                    removeRosterMember(player);
+                    break;
+                case 'toggle-rules-ack':
+                    toggleRulesAck();
+                    break;
+            }
+        });
+
+        document.addEventListener('submit', async (e) => {
+            const form = e.target;
+            if (form.id === 'staff-auth-form') {
+                e.preventDefault();
+                const input = document.getElementById('staff-passcode-input');
+                const ok = await authenticateStaffPasscode(input ? input.value : '');
+                if (ok) closeAuthModal();
+            } else if (form.id === 'slash-form') {
+                e.preventDefault();
+                const input = document.getElementById('slash-input');
+                if (input && input.value.trim()) {
+                    handleSlashCommand(input.value);
+                    input.value = '';
+                }
+            } else if (form.id === 'add-member-form') {
+                e.preventDefault();
+                handleAddRosterMember(form);
+            } else if (form.hasAttribute('data-host-add-form')) {
+                e.preventDefault();
+                const mapId = form.getAttribute('data-host-add-form');
+                const ignInput = form.querySelector('input[name="memberIgn"]');
+                const destSelect = form.querySelector('select[name="targetDest"]');
+                if (ignInput && ignInput.value.trim()) {
+                    joinQueue(mapId, ignInput.value.trim(), destSelect && destSelect.value === 'party');
+                    ignInput.value = '';
+                }
+            }
+        });
+
+        document.addEventListener('input', (e) => {
+            if (e.target.id === 'roster-search-input') {
+                const cursorPos = e.target.selectionStart;
+                state.rosterFilter.search = e.target.value;
+                renderRosterView();
+                const freshInput = document.getElementById('roster-search-input');
+                if (freshInput) {
+                    freshInput.focus();
+                    freshInput.setSelectionRange(cursorPos, cursorPos);
+                }
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            if (e.target.id === 'roster-role-filter') {
+                state.rosterFilter.role = e.target.value;
+                renderRosterView();
+            } else if (e.target.hasAttribute('data-roster-role-select')) {
+                updateRosterMemberRole(e.target.getAttribute('data-roster-role-select'), e.target.value);
+            } else if (e.target.hasAttribute('data-roster-perm-select')) {
+                updateRosterMemberPermTier(e.target.getAttribute('data-roster-perm-select'), e.target.value);
+            } else if (e.target.hasAttribute('data-roster-notes-input')) {
+                updateRosterMemberNotes(e.target.getAttribute('data-roster-notes-input'), e.target.value);
+            } else if (e.target.id === 'import-json-input' && e.target.files && e.target.files[0]) {
+                importStateJSON(e.target.files[0]);
+                e.target.value = '';
+            }
+        });
+
+        // Boot application immediately and start 1-second live timer loop
         function initApp() {
-            bindEvents();
             renderAll();
             setInterval(tickOneSecond, 1000);
         }
 
         if (document.readyState === 'loading') {
-            window.addEventListener('DOMContentLoaded', initApp);
+            document.addEventListener('DOMContentLoaded', initApp);
         } else {
             initApp();
         }
