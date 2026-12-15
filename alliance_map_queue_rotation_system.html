@@ -156,7 +156,7 @@
     </header>
 
     <!-- Main Layout Container -->
-    <div id="app-shell" class="flex-1 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-6">
+    <div id="app-shell" class="flex-1 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-6 items-start">
 
         <!-- Left Navigation Sidebar: Map Channels & Roster -->
         <aside class="lg:col-span-3 flex flex-col gap-4">
@@ -186,7 +186,7 @@
                         </span>
                         <span id="inbox-tab-count" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold">LOCKED</span>
                     </button>                    
-					<button data-action="select-tab" data-tab="rules" id="tab-rules" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
+                    <button data-action="select-tab" data-tab="rules" id="tab-rules" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-medium transition text-discord-muted hover:bg-discord-hover hover:text-white">
                         <span class="flex items-center gap-2.5">
                             <i class="fa-solid fa-scroll text-amber-400 w-4 text-center"></i>
                             <span>#map-rules & Tiers</span>
@@ -228,8 +228,8 @@
             </div>
         </aside>
 
-        <!-- Center Main Workspace -->
-        <main class="lg:col-span-6 flex flex-col gap-5" id="main-workspace">
+        <!-- Center Main Workspace (Expanded to 9 cols since Chat Feed is docked to far-right window edge) -->
+        <main class="lg:col-span-9 flex flex-col gap-5" id="main-workspace">
             <!-- 5-Minute Spot Ready Ping Banner (Dynamic when spot opens) -->
             <div id="ping-alert-container"></div>
 
@@ -239,46 +239,87 @@
             <div id="view-rules" class="hidden flex-col gap-4"></div>
             <div id="view-inbox" class="hidden flex-col gap-4"></div>
         </main>
+    </div>
 
-        <!-- Right Sidebar: Live Activity & Discord Webhook Feed -->
-        <aside class="lg:col-span-3 flex flex-col gap-4">
-            <div class="bg-discord-sidebar rounded-2xl border border-discord-border p-4 shadow-sm flex flex-col h-full max-h-[780px]">
-                <div class="flex items-center justify-between pb-3 mb-3 border-b border-discord-border">
-                    <div class="flex items-center gap-2">
-                        <i class="fa-brands fa-discord text-discord-blurple text-base"></i>
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-white">#chat-queues Feed</h3>
-                    </div>
+    <!-- Far-Right Window-Edge Docked Tray: #chat-queues Live Feed -->
+    <aside id="chat-feed-tray-aside" class="fixed right-0 top-[65px] z-30 flex items-start pointer-events-none">
+        <!-- Vertical Pull Tab Flush to Right Window Edge -->
+        <button
+            id="feed-drawer-tab"
+            data-action="toggle-feed-drawer"
+            type="button"
+            title="Show or hide #chat-queues docked tray"
+            aria-label="Toggle #chat-queues docked tray"
+            aria-expanded="true"
+            class="pointer-events-auto mt-6 -mr-px px-2 py-3.5 rounded-l-2xl bg-discord-sidebar hover:bg-discord-hover text-white border border-r-0 border-discord-border shadow-2xl flex flex-col items-center gap-2 transition cursor-pointer group"
+        >
+            <i class="fa-brands fa-discord text-discord-blurple text-base group-hover:scale-110 transition-transform"></i>
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-discord-muted group-hover:text-white [writing-mode:vertical-rl] rotate-180">
+                #chat-queues
+            </span>
+            <span id="feed-tab-badge" class="w-2 h-2 rounded-full bg-discord-green animate-pulse"></span>
+        </button>
+
+        <!-- Docked Tray Panel Flush Against Far Right Edge -->
+        <div id="chat-feed-tray-box" class="pointer-events-auto w-[320px] sm:w-[350px] bg-discord-sidebar/95 backdrop-blur-md border-l border-b border-discord-border rounded-bl-2xl p-4 shadow-2xl flex flex-col h-[460px] max-h-[calc(100vh-65px)] transition-all duration-200 ease-out">
+            <!-- Pinned Tray Header with +/- Max Window Length Toggle & Tuck Button -->
+            <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-discord-border shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-brands fa-discord text-discord-blurple text-base shrink-0"></i>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-white truncate">#chat-queues Feed</h3>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
                     <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-discord-green/15 text-discord-green border border-discord-green/30">
                         Synced
                     </span>
-                </div>
-
-                <!-- Feed List -->
-                <div id="activity-feed" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
-                    <!-- Populated via JS -->
-                </div>
-
-                <!-- Sound Chime Toggle + Quick Slash Command Input -->
-                <div class="mt-3 pt-3 border-t border-discord-border">
-                    <div class="text-[11px] text-discord-subtle mb-1.5 flex items-center justify-between">
-                        <span>Bot Command</span>
-                        <div class="flex items-center gap-2">
-                            <button id="sound-toggle" data-action="toggle-sound" title="Toggle Web Audio Bell Chime" class="px-1.5 py-0.5 rounded bg-discord-bg border border-discord-border text-[10px] font-semibold text-discord-muted hover:text-white transition cursor-pointer">
-                                🔔 Sound: ON
-                            </button>
-                            <span class="font-mono text-[10px]">/join • /leave</span>
-                        </div>
-                    </div>
-                    <form id="slash-form" class="flex gap-1.5">
-                        <input id="slash-input" type="text" placeholder="Type /join or /afk..." class="flex-1 bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
-                        <button type="submit" class="px-3 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition">
-                            Send
-                        </button>
-                    </form>
+                    <button
+                        id="feed-height-toggle"
+                        data-action="toggle-feed-height"
+                        type="button"
+                        title="Toggle max window length (+ / −)"
+                        aria-label="Toggle chat feed max window length"
+                        aria-pressed="false"
+                        class="w-6 h-6 rounded-lg bg-discord-bg hover:bg-discord-blurple text-discord-muted hover:text-white border border-discord-border font-mono text-xs font-extrabold flex items-center justify-center transition cursor-pointer"
+                    >
+                        +
+                    </button>
+                    <button
+                        data-action="toggle-feed-drawer"
+                        type="button"
+                        title="Tuck tray to right window edge"
+                        aria-label="Tuck tray to right window edge"
+                        class="w-6 h-6 rounded-lg bg-discord-bg hover:bg-discord-hover text-discord-muted hover:text-white border border-discord-border text-[11px] flex items-center justify-center transition cursor-pointer"
+                    >
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
                 </div>
             </div>
-        </aside>
-    </div>
+
+            <!-- Scrollable Feed List -->
+            <div id="activity-feed" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 text-xs">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Pinned Sound Chime Toggle + Quick Slash Command Input -->
+            <div class="mt-3 pt-3 border-t border-discord-border shrink-0">
+                <div class="text-[11px] text-discord-subtle mb-1.5 flex items-center justify-between">
+                    <span>Bot Command</span>
+                    <div class="flex items-center gap-2">
+                        <button id="sound-toggle" data-action="toggle-sound" type="button" title="Toggle Web Audio Bell Chime" class="px-1.5 py-0.5 rounded bg-discord-bg border border-discord-border text-[10px] font-semibold text-discord-muted hover:text-white transition cursor-pointer">
+                            🔔 Sound: ON
+                        </button>
+                        <span class="font-mono text-[10px]">/join • /leave</span>
+                    </div>
+                </div>
+                <form id="slash-form" class="flex gap-1.5">
+                    <input id="slash-input" type="text" placeholder="Type /join or /afk..." class="flex-1 min-w-0 bg-discord-bg border border-discord-border rounded-xl px-3 py-2 text-xs text-white placeholder-discord-subtle focus:outline-none focus:border-discord-blurple font-mono">
+                    <button type="submit" class="px-3 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition shrink-0 cursor-pointer">
+                        Send
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
 
     <!-- Confirm Reset Modal (Replaces browser confirm()) -->
     <div id="reset-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
@@ -726,6 +767,8 @@
                 activeTab: 'dsg3',
                 useUTC: false,
                 soundEnabled: true,
+                chatTrayOpen: true,
+                chatTrayMaxHeight: false,
                 auditLogOpen: false,
                 hasSeenHowTo: false,
                 baseRulesAckCount: 147,
@@ -817,6 +860,12 @@
                 const parsed = JSON.parse(raw);
                 if (!parsed || !parsed.maps || !Array.isArray(parsed.roster)) {
                     return buildDefaultState();
+                }
+                if (typeof parsed.chatTrayOpen !== 'boolean') {
+                    parsed.chatTrayOpen = true;
+                }
+                if (typeof parsed.chatTrayMaxHeight !== 'boolean') {
+                    parsed.chatTrayMaxHeight = Boolean(parsed.chatFeedMaxHeight);
                 }
                 return parsed;
             } catch (e) {
@@ -1149,6 +1198,83 @@
             updateClock();
             saveState();
             showToast('Clock Timezone Updated', `Live clock switched to ${state.useUTC ? 'UTC' : 'Pacific Time (PT)'}.`, 'blurple');
+        }
+
+        function applyFeedTrayState() {
+            const trayBox = document.getElementById('chat-feed-tray-box');
+            const drawerTab = document.getElementById('feed-drawer-tab');
+            const toggleBtn = document.getElementById('feed-height-toggle');
+            const isOpen = state.chatTrayOpen !== false;
+            const isMax = Boolean(state.chatTrayMaxHeight);
+
+            if (trayBox) {
+                if (isOpen) {
+                    trayBox.classList.remove('hidden');
+                    trayBox.classList.add('flex');
+                } else {
+                    trayBox.classList.add('hidden');
+                    trayBox.classList.remove('flex');
+                }
+
+                const compactClasses = ['h-[460px]', 'rounded-bl-2xl', 'border-b'];
+                const maxClasses = ['h-[calc(100vh-65px)]', 'rounded-none'];
+
+                if (isMax) {
+                    trayBox.classList.remove(...compactClasses);
+                    trayBox.classList.add(...maxClasses);
+                } else {
+                    trayBox.classList.remove(...maxClasses);
+                    trayBox.classList.add(...compactClasses);
+                }
+            }
+
+            if (drawerTab) {
+                drawerTab.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                if (isOpen) {
+                    drawerTab.classList.remove('bg-discord-blurple', 'text-white', 'border-discord-blurple');
+                    drawerTab.classList.add('bg-discord-sidebar', 'text-white', 'border-discord-border');
+                } else {
+                    drawerTab.classList.remove('bg-discord-sidebar', 'border-discord-border');
+                    drawerTab.classList.add('bg-discord-blurple', 'text-white', 'border-discord-blurple');
+                }
+            }
+
+            if (toggleBtn) {
+                toggleBtn.textContent = isMax ? '−' : '+';
+                toggleBtn.setAttribute('aria-pressed', isMax ? 'true' : 'false');
+                toggleBtn.title = isMax
+                    ? 'Restore compact tray height (−)'
+                    : 'Expand tray to max window length (+)';
+                if (isMax) {
+                    toggleBtn.classList.add('bg-discord-blurple', 'text-white', 'border-discord-blurple');
+                    toggleBtn.classList.remove('bg-discord-bg', 'text-discord-muted', 'border-discord-border');
+                } else {
+                    toggleBtn.classList.remove('bg-discord-blurple', 'text-white', 'border-discord-blurple');
+                    toggleBtn.classList.add('bg-discord-bg', 'text-discord-muted', 'border-discord-border');
+                }
+            }
+        }
+
+        function toggleFeedDrawer() {
+            state.chatTrayOpen = state.chatTrayOpen === false;
+            saveState();
+            applyFeedTrayState();
+        }
+
+        function toggleFeedHeight() {
+            state.chatTrayMaxHeight = !Boolean(state.chatTrayMaxHeight);
+            if (state.chatTrayOpen === false) {
+                state.chatTrayOpen = true;
+            }
+            saveState();
+            applyFeedTrayState();
+            showToast(
+                state.chatTrayMaxHeight ? 'Feed Tray Max Length' : 'Feed Tray Compact',
+                state.chatTrayMaxHeight
+                    ? 'Right-docked #chat-queues tray stretched to full window height.'
+                    : 'Right-docked #chat-queues tray returned to compact height.',
+                'blurple'
+            );
         }
 
         async function authenticateStaffPasscode(passcode) {
@@ -1902,6 +2028,12 @@
                     if (!imported || !imported.maps || !Array.isArray(imported.roster)) {
                         throw new Error('Invalid schema');
                     }
+                    if (typeof imported.chatTrayOpen !== 'boolean') {
+                        imported.chatTrayOpen = state.chatTrayOpen !== false;
+                    }
+                    if (typeof imported.chatTrayMaxHeight !== 'boolean') {
+                        imported.chatTrayMaxHeight = Boolean(imported.chatFeedMaxHeight ?? state.chatTrayMaxHeight);
+                    }
                     imported.lastTickTimestamp = Date.now();
                     state = imported;
                     saveState();
@@ -1930,6 +2062,8 @@
             freshState.activeTab = state.activeTab || 'dsg3';
             freshState.useUTC = state.useUTC;
             freshState.soundEnabled = state.soundEnabled;
+            freshState.chatTrayOpen = state.chatTrayOpen !== false;
+            freshState.chatTrayMaxHeight = Boolean(state.chatTrayMaxHeight);
             freshState.activePing = null;
 
             Object.values(freshState.maps).forEach(map => {
@@ -2424,7 +2558,6 @@
             const actor = getCurrentUser();
             const perms = getPermissions(actor);
             const nowMs = Date.now();
-            const tzLabel = state.useUTC ? 'UTC' : 'PT';
 
             const isInParty = map.activeParty.some(p => p.name.toLowerCase() === actor.name.toLowerCase());
             const queueEntry = map.queue.find(q => q.name.toLowerCase() === actor.name.toLowerCase());
@@ -3221,6 +3354,7 @@
             renderPingAlert();
             renderActiveView();
             renderActivityFeed();
+            applyFeedTrayState();
         }
 
         function openAuthModal() {
@@ -3359,6 +3493,12 @@
                     break;
                 case 'toggle-tz':
                     toggleTimezone();
+                    break;
+                case 'toggle-feed-drawer':
+                    toggleFeedDrawer();
+                    break;
+                case 'toggle-feed-height':
+                    toggleFeedHeight();
                     break;
                 case 'toggle-sound':
                     toggleSound();
